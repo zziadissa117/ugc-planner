@@ -16,6 +16,7 @@
 
 import {
   APPROVAL_MODE_VALUES,
+  BATCH_STAGE_VALUES,
   CURRENCY_CODE_VALUES,
   DOCUMENT_KIND_VALUES,
   EARNINGS_SOURCE_VALUES,
@@ -28,6 +29,8 @@ import {
   SQL_COLUMNS,
   VIDEO_KIND_VALUES,
   VIDEO_PHASE_VALUES,
+  type Batch,
+  type BatchMark,
   type BonusClaim,
   type BonusTier,
   type Campaign,
@@ -559,6 +562,37 @@ export function assertUserSettings(row: UserSettings): void {
   timestamp(t, 'updated_at', row.updated_at, { nullable: false })
 }
 
+export function assertBatch(row: Batch): void {
+  const t: TableName = 'batches'
+  text(t, 'id', row.id, { nullable: false })
+  text(t, 'user_id', row.user_id, { nullable: false })
+  dateOnly(t, 'first_day', row.first_day, { nullable: false })
+  dateOnly(t, 'last_day', row.last_day, { nullable: false })
+  // batch_days_in_order: last_day >= first_day. ISO days sort as text.
+  if (row.last_day < row.first_day) fail(t, 'batch_days_in_order', `last_day ${row.last_day} is before first_day ${row.first_day}`)
+  timestamp(t, 'ended_at', row.ended_at, { nullable: true })
+  timestamp(t, 'created_at', row.created_at, { nullable: false })
+  timestamp(t, 'updated_at', row.updated_at, { nullable: false })
+}
+
+export function assertBatchMark(row: BatchMark): void {
+  const t: TableName = 'batch_marks'
+  text(t, 'id', row.id, { nullable: false })
+  text(t, 'user_id', row.user_id, { nullable: false })
+  text(t, 'batch_id', row.batch_id, { nullable: false })
+  text(t, 'campaign_id', row.campaign_id, { nullable: false })
+  isEnum(t, 'stage', row.stage, BATCH_STAGE_VALUES, false)
+  integer(t, 'videos', row.videos, { nullable: false })
+  text(t, 'undoes', row.undoes, { nullable: true })
+  // batch_mark_sign: an undo takes videos back, a press adds them, a planned
+  // row is any change (0 is "left out").
+  if (row.undoes != null ? row.videos >= 0 : row.stage !== 'planned' && row.videos <= 0) {
+    fail(t, 'batch_mark_sign', `a ${row.undoes != null ? 'undo' : row.stage} mark cannot count ${row.videos}`)
+  }
+  timestamp(t, 'made_at', row.made_at, { nullable: false })
+  timestamp(t, 'updated_at', row.updated_at, { nullable: false })
+}
+
 /** Dispatch by table name. Used by the importer, which is handed arbitrary
  *  JSON and must not trust a single field of it. */
 const VALIDATORS = {
@@ -581,6 +615,8 @@ const VALIDATORS = {
   trybe_videos: assertTrybeVideo,
   ideate_notes: assertIdeateNote,
   coach_notes: assertCoachNote,
+  batches: assertBatch,
+  batch_marks: assertBatchMark,
   bonus_tiers: assertBonusTier,
   bonus_claims: assertBonusClaim,
   time_estimates: assertTimeEstimate,

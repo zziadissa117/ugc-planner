@@ -19,6 +19,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
+import { BatchLine } from '../components/BatchLine'
 import { GoingOut } from '../components/GoingOut'
 import { SparkIcon } from '../components/icons'
 import { TrybeTimer, WarmupCountdown } from '../components/TodayTimers'
@@ -111,7 +112,11 @@ export function Now() {
         <WeekCalendar blocks={blocks} minutesPerDay={minutesPerDay} readOnly />
       </section>
 
-      <GoingOut now={now} />
+      {/* The batch sits right on top of Going out, one line tall. */}
+      <div className="flex flex-col gap-3">
+        <BatchLine today={day} />
+        <GoingOut now={now} />
+      </div>
 
       <ScreenHeader
         kicker="Today"

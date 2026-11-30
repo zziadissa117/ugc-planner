@@ -7,7 +7,14 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-import { MIRRORED_TABLE_NAMES, NATURAL_KEYS, PULL_CURSOR_COLUMN, type PendingWrite, type TableName } from '../data'
+import {
+  MAY_BE_MISSING_ON_SERVER,
+  MIRRORED_TABLE_NAMES,
+  NATURAL_KEYS,
+  PULL_CURSOR_COLUMN,
+  type PendingWrite,
+  type TableName,
+} from '../data'
 import type { PushOutcome, RemoteChange, SyncTarget } from './types'
 
 /** Postgres error codes worth telling apart.
@@ -24,6 +31,12 @@ const PERMANENT_CODES = new Set([
   '42501', // RLS refused it
   '22P02', // bad input syntax
 ])
+
+/** True when the error says the table itself is not on the server: PostgREST
+ *  answers PGRST205 when its schema has no such table, Postgres 42P01. */
+export function isMissingTable(error: { code?: string; message?: string }): boolean {
+  return error.code === 'PGRST205' || error.code === '42P01' || /could not find the table/i.test(error.message ?? '')
+}
 
 /** History tables: inserted into, deduplicated by client_id, never updated. */
 function isAppendOnly(table: TableName): boolean {
@@ -52,7 +65,7 @@ export class SupabaseSyncTarget implements SyncTarget {
     // applied - the point of the push was that the server not have it.
     if (write.op === 'delete') {
       const { error } = await this.client.from(write.table_name).delete().eq('id', write.row_id)
-      return error ? this.classify(error) : { status: 'applied' }
+      return error ? this.classify(error, write.table_name) : { status: 'applied' }
     }
 
     // phase_events, warmup_events and earnings_events are insert-only and their id is a server
@@ -73,7 +86,7 @@ export class SupabaseSyncTarget implements SyncTarget {
         // server exactly once, which is the whole point of the key.
         return { status: 'applied' }
       }
-      return this.classify(error)
+      return this.classify(error, write.table_name)
     }
 
     const { error } = await this.client.from(write.table_name).upsert(row)
@@ -92,7 +105,7 @@ export class SupabaseSyncTarget implements SyncTarget {
       if (twin) return { status: 'conflict', remote: twin }
     }
 
-    return this.classify(error)
+    return this.classify(error, write.table_name)
   }
 
   async pull(since: string | null): Promise<{ changes: RemoteChange[]; serverTime: string }> {
@@ -106,6 +119,8 @@ export class SupabaseSyncTarget implements SyncTarget {
       if (since !== null) query = query.gt(column, since)
 
       const { data, error } = await query.order(column, { ascending: true })
+      // Not there until its migration is applied: nothing to pull from it.
+      if (error && MAY_BE_MISSING_ON_SERVER.has(table) && isMissingTable(error)) continue
       if (error) throw new Error(`Pulling ${table} failed: ${error.message}`)
 
       for (const row of data ?? []) {
@@ -145,7 +160,12 @@ export class SupabaseSyncTarget implements SyncTarget {
     return data as Record<string, unknown>
   }
 
-  private classify(error: { code?: string; message: string }): PushOutcome {
+  private classify(error: { code?: string; message: string }, table: TableName): PushOutcome {
+    // A table whose migration is not applied yet: the write waits for it, and
+    // the rest of the queue goes on.
+    if (MAY_BE_MISSING_ON_SERVER.has(table) && isMissingTable(error)) {
+      return { status: 'not_on_server', reason: `${table} is not on the server yet: ${error.message}` }
+    }
     if (error.code && PERMANENT_CODES.has(error.code)) {
       return { status: 'rejected', reason: `${error.code}: ${error.message}` }
     }

@@ -162,6 +162,13 @@ async function pushOne(
       await adapter.markWriteFailed(write.id, outcome.reason, false)
       report.deferred++
       return 'offline'
+
+    case 'not_on_server':
+      // Its table's migration is not applied yet. It waits, at no cost, and
+      // the server - which answered - takes the rest of the queue.
+      await adapter.markWriteFailed(write.id, outcome.reason, false)
+      report.deferred++
+      return 'done'
   }
 }
 

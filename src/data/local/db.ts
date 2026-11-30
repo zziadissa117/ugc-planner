@@ -22,6 +22,8 @@ import type {
   CampaignField,
   CampaignPayout,
   CoachNote,
+  Batch,
+  BatchMark,
   IdeateNote,
   PlanBlock,
   SideIncome,
@@ -87,6 +89,8 @@ export class LocalDatabase extends Dexie {
   trybe_videos!: EntityTable<TrybeVideo, 'id'>
   ideate_notes!: EntityTable<IdeateNote, 'id'>
   coach_notes!: EntityTable<CoachNote, 'id'>
+  batches!: EntityTable<Batch, 'id'>
+  batch_marks!: EntityTable<BatchMark, 'id'>
   bonus_tiers!: EntityTable<BonusTier, 'id'>
   bonus_claims!: EntityTable<BonusClaim, 'id'>
   time_estimates!: EntityTable<TimeEstimate, 'id'>
@@ -366,6 +370,14 @@ export class LocalDatabase extends Dexie {
     this.version(14).stores({
       coach_notes: 'id, user_id, campaign_id, created_at',
     })
+
+    // v15 adds batches and batch_marks: the days he records for in one go and
+    // every number in them (planned, filmed, edited), counted from the marks.
+    // Two new tables with nothing to fill, so no upgrade() is needed.
+    this.version(15).stores({
+      batches: 'id, user_id, created_at',
+      batch_marks: 'id, user_id, batch_id, campaign_id',
+    })
   }
 }
 
@@ -512,6 +524,8 @@ export const MIRRORED_TABLES: readonly TableName[] = [
   'trybe_videos',
   'ideate_notes',
   'coach_notes',
+  'batches',
+  'batch_marks',
   'bonus_tiers',
   'bonus_claims',
   'time_estimates',

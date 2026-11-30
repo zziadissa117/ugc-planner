@@ -27,11 +27,23 @@ export const PULL_CURSOR_COLUMN: Readonly<Record<TableName, string>> = {
   // Pull-only: the coach function writes it and must bump updated_at on every
   // edit, or the edit never reaches the student.
   coach_notes: 'updated_at',
+  batches: 'updated_at',
+  // Never updated, so updated_at is when it was written.
+  batch_marks: 'updated_at',
   bonus_tiers: 'updated_at',
   bonus_claims: 'updated_at',
   time_estimates: 'updated_at',
   user_settings: 'updated_at',
 }
+
+/** Tables a build may reach before the live database has them: the owner
+ *  pastes each migration into the SQL editor himself, so a deploy can land
+ *  first. Until it is applied the pull skips them and their writes wait in the
+ *  outbox, costing no attempt and holding up nothing queued behind them.
+ *  Only the newest tables, and only until their migration is known to be
+ *  live (docs/migrations/README.md) - for any other table a missing table is
+ *  a real fault and must stop the sync. */
+export const MAY_BE_MISSING_ON_SERVER: ReadonlySet<TableName> = new Set<TableName>(['batches', 'batch_marks'])
 
 /** Tables with a second unique key besides `id`, where two devices can each
  *  mint their own id for what the server holds as one row - a campaign's pay,

@@ -19,6 +19,10 @@ export type PushOutcome =
   /** Offline, timed out, server down. The write is still good; the network is
    *  not. Stays queued. */
   | { status: 'unavailable'; reason: string }
+  /** The server does not have this table yet (MAY_BE_MISSING_ON_SERVER): its
+   *  migration has not been applied. The write stays queued at no cost, and
+   *  the rest of the queue carries on - the server is up. */
+  | { status: 'not_on_server'; reason: string }
 
 export interface RemoteChange {
   table: TableName

@@ -15,6 +15,9 @@
 // is to give callers no verb for it.
 
 import type {
+  Batch,
+  BatchMark,
+  BatchStage,
   BonusClaim,
   BonusTier,
   Campaign,
@@ -83,6 +86,8 @@ export interface BackupSnapshot {
   /** Pull-only: exported so the backup is complete, never restored over what
    *  the device has (see importAll). */
   coach_notes: CoachNote[]
+  batches: Batch[]
+  batch_marks: BatchMark[]
   bonus_tiers: BonusTier[]
   bonus_claims: BonusClaim[]
   time_estimates: TimeEstimate[]
@@ -357,6 +362,39 @@ export interface DataAdapter {
   /** Trybe videos with made_at from `from` (inclusive) up to `to` (exclusive),
    *  both ISO timestamps, oldest first. Either bound may be left out. */
   listTrybeVideos(options?: { from?: string; to?: string }): Promise<TrybeVideo[]>
+
+  // --- Batches ----------------------------------------------------------------
+  //
+  // The days he records for in one go (src/data/batch.ts). Every number in a
+  // batch is a batch_marks row, only ever added: how many a campaign has in
+  // it, how many are filmed, how many edited. Nothing here touches a video,
+  // a POST box or the money.
+
+  /** Starts a batch: the batch and one 'planned' mark per campaign (0 for one
+   *  he left out), kept in the order given, all queued together. A batch still
+   *  open is ended first - there is one at a time. */
+  startBatch(input: {
+    first_day: string
+    last_day: string
+    plan: readonly { campaign_id: string; videos: number }[]
+  }): Promise<Batch>
+
+  /** One press - "+1 filmed", "12 edited" - or a change to how many videos a
+   *  campaign has in the batch (a signed 'planned' mark). Refused when it
+   *  would film more than are planned, edit more than are filmed, or plan
+   *  fewer than are filmed. */
+  markBatch(input: { batch_id: string; campaign_id: string; stage: BatchStage; videos: number }): Promise<BatchMark>
+
+  /** Takes back his latest press in the batch, with a mark that names it.
+   *  Null when there is nothing to take back. */
+  undoBatchPress(batchId: string): Promise<BatchMark | null>
+
+  /** Ends a batch before its last day. */
+  endBatch(batchId: string): Promise<Batch>
+
+  listBatches(): Promise<Batch[]>
+  /** A batch's marks, oldest first. */
+  listBatchMarks(batchId: string): Promise<BatchMark[]>
 
   // --- Ideate notes -----------------------------------------------------------
   //

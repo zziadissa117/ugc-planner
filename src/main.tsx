@@ -15,6 +15,7 @@ import { Campaigns } from './screens/Campaigns'
 import { Coach, CoachStudent } from './screens/Coach'
 import { EarningsHistory } from './screens/EarningsHistory'
 import { Hooks } from './screens/Hooks'
+import { Batch } from './screens/Batch'
 import { Ideate } from './screens/Ideate'
 import { Join } from './screens/Join'
 import { NewCampaign } from './screens/NewCampaign'
@@ -72,6 +73,7 @@ const screens = [
   { path: 'coach', element: <Coach /> },
   { path: 'coach/:studentId', element: <CoachStudent /> },
   { path: 'hooks', element: <Hooks /> },
+  { path: 'batch', element: <Batch /> },
   { path: 'money/history', element: <EarningsHistory /> },
   { path: 'settings', element: <Settings /> },
   { path: 'join/:code', element: <Join /> },

@@ -74,7 +74,7 @@ describe('a v13 store opened by v14', () => {
 
     const db = new LocalDatabase(name)
     await db.open()
-    expect(db.verno).toBe(14)
+    expect(db.verno).toBeGreaterThanOrEqual(14)
     expect(await db.campaigns.get(campaignId)).toMatchObject({ name: 'Vertus' })
     expect(await db.trybe_videos.get(trybeId)).toMatchObject({ user_id: USER })
     expect(await db.ideate_notes.get(ideateId)).toMatchObject({ body: 'Hook 2 held' })

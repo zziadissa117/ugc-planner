@@ -26,6 +26,7 @@ import MIGRATION_0022 from '../../docs/migrations/0022_side_income.sql?raw'
 import MIGRATION_0023 from '../../docs/migrations/0023_weekly_plan.sql?raw'
 import MIGRATION_0024 from '../../docs/migrations/0024_trybe_and_ideate.sql?raw'
 import MIGRATION_0025 from '../../docs/migrations/0025_coach_notes.sql?raw'
+import MIGRATION_0027 from '../../docs/migrations/0027_batches.sql?raw'
 import SCHEMA_BEFORE_0016 from '../../docs/migrations/fixtures/schema.before-0016.sql?raw'
 
 /** The pieces Supabase supplies that plain Postgres does not. */
@@ -70,6 +71,8 @@ describe('docs/schema.sql', () => {
        where table_schema = 'public' order by table_name`,
     )
     expect(tables.rows.map((r) => r.table_name)).toEqual([
+      'batch_marks',
+      'batches',
       'bonus_claims',
       'bonus_tiers',
       'campaign_accounts',
@@ -103,6 +106,7 @@ describe('docs/schema.sql', () => {
     expect(types.rows.map((r) => r.typname)).toEqual([
       'account_status',
       'approval_mode',
+      'batch_stage',
       'currency_code',
       'document_kind',
       'earnings_source',
@@ -124,7 +128,7 @@ describe('docs/schema.sql', () => {
        join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity`,
     )
-    expect(rls.rows).toHaveLength(23)
+    expect(rls.rows).toHaveLength(25)
   })
 
   it.each(['phase_events', 'warmup_events', 'earnings_events'])(
@@ -584,6 +588,103 @@ describe('docs/migrations/0024_trybe_and_ideate.sql', () => {
   }, 120_000)
 })
 
+describe('batches and batch_marks', () => {
+  async function batchWithCampaign(target: PGlite = db) {
+    const campaign = await target.query<{ id: string }>(
+      `insert into campaigns (user_id, name) values ('${USER}', 'Batch test') returning id`,
+    )
+    const batch = await target.query<{ id: string }>(
+      `insert into batches (user_id, first_day, last_day) values ('${USER}', '2026-11-30', '2026-12-06') returning id`,
+    )
+    return { campaignId: campaign.rows[0].id, batchId: batch.rows[0].id }
+  }
+  const mark = (target: PGlite, ids: { campaignId: string; batchId: string }, stage: string, videos: number, undoes = 'null') =>
+    target.query<{ id: string }>(
+      `insert into batch_marks (user_id, batch_id, campaign_id, stage, videos, undoes)
+       values ('${USER}', '${ids.batchId}', '${ids.campaignId}', '${stage}', ${videos}, ${undoes}) returning id`,
+    )
+
+  it('refuses a batch that ends before it starts', async () => {
+    await expect(
+      db.exec(`insert into batches (user_id, first_day, last_day) values ('${USER}', '2026-12-06', '2026-11-30')`),
+    ).rejects.toThrow(/batch_days_in_order/)
+  })
+
+  it('takes planned changes of any sign, presses that add, and undos that take back what they name', async () => {
+    const ids = await batchWithCampaign()
+    await mark(db, ids, 'planned', 28)
+    await mark(db, ids, 'planned', 0)
+    await mark(db, ids, 'planned', -3)
+    const press = await mark(db, ids, 'filmed', 1)
+    await mark(db, ids, 'filmed', -1, `'${press.rows[0].id}'`)
+    await expect(mark(db, ids, 'filmed', 0)).rejects.toThrow(/batch_mark_sign/)
+    await expect(mark(db, ids, 'edited', -2)).rejects.toThrow(/batch_mark_sign/)
+    await expect(mark(db, ids, 'filmed', 1, `'${press.rows[0].id}'`)).rejects.toThrow(/batch_mark_sign/)
+  })
+
+  it('goes with its batch and with its campaign', async () => {
+    const ids = await batchWithCampaign()
+    await mark(db, ids, 'planned', 7)
+    await db.exec(`delete from batches where id = '${ids.batchId}'`)
+    const left = await db.query(`select 1 from batch_marks where batch_id = '${ids.batchId}'`)
+    expect(left.rows).toHaveLength(0)
+  })
+
+  it('is owner-only, like every other table', async () => {
+    await expectOwnerOnly(db, 'batches')
+    await expectOwnerOnly(db, 'batch_marks')
+  })
+})
+
+describe('docs/migrations/0027_batches.sql', () => {
+  it('adds both tables to a database that ran everything before it, and can be run twice', async () => {
+    const old = new PGlite()
+    try {
+      await old.exec(SUPABASE_STUB)
+      await old.exec(`insert into auth.users (id) values ('${USER}')`)
+      await old.exec(SCHEMA_BEFORE_0016)
+      for (const migration of [
+        MIGRATION_0016,
+        MIGRATION_0017,
+        MIGRATION_0018,
+        MIGRATION_0019,
+        MIGRATION_0022,
+        MIGRATION_0023,
+        MIGRATION_0024,
+        MIGRATION_0025,
+      ]) {
+        await old.exec(migration)
+      }
+      await old.exec(MIGRATION_0027)
+      await old.exec(MIGRATION_0027)
+
+      await expectOwnerOnly(old, 'batches')
+      await expectOwnerOnly(old, 'batch_marks')
+      const campaign = await old.query<{ id: string }>(
+        `insert into campaigns (user_id, name) values ('${USER}', 'Test') returning id`,
+      )
+      const batch = await old.query<{ id: string }>(
+        `insert into batches (user_id, first_day, last_day) values ('${USER}', '2026-11-30', '2026-12-06') returning id`,
+      )
+      await old.exec(`insert into batch_marks (user_id, batch_id, campaign_id, stage, videos)
+                      values ('${USER}', '${batch.rows[0].id}', '${campaign.rows[0].id}', 'planned', 28)`)
+    } finally {
+      await old.close()
+    }
+  }, 120_000)
+
+  it('runs on a schema that already has it', async () => {
+    const full = new PGlite()
+    try {
+      await full.exec(SUPABASE_STUB)
+      await full.exec(SCHEMA)
+      await full.exec(MIGRATION_0027)
+    } finally {
+      await full.close()
+    }
+  }, 120_000)
+})
+
 /** auth.uid() the way Supabase defines it - the `sub` claim PostgREST sets on
  *  each request - so a test can act as one user and then another. Plus the
  *  grants Supabase gives `authenticated` on every table, so a refusal below is
@@ -861,6 +962,8 @@ describe('docs/migrations/0016_weekly_pay_payouts_earnings.sql', () => {
       await migrated.exec(MIGRATION_0024)
       await migrated.exec(MIGRATION_0025)
       await migrated.exec(MIGRATION_0025)
+      await migrated.exec(MIGRATION_0027)
+      await migrated.exec(MIGRATION_0027)
       // If the migration and schema.sql ever describe different tables, a
       // fresh project and an upgraded one would not be the same project.
       expect((await columns(migrated)).rows).toEqual((await columns(db)).rows)

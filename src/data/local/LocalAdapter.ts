@@ -28,6 +28,7 @@ import {
   paysPerPlatform,
   tickAmountCents,
 } from '../earnings'
+import { lastPress, openBatch, tallyOf } from '../batch'
 import { nextPhase, previousPhase } from '../phases'
 import { statusAfterWarmup, warmupCompletions } from '../warmup'
 import type {
@@ -48,6 +49,9 @@ import type {
   SideIncome,
   CampaignRule,
   EarningsEvent,
+  Batch,
+  BatchMark,
+  BatchStage,
   NewBonusTier,
   NewCampaign,
   NewCampaignAccount,
@@ -1198,6 +1202,153 @@ export class LocalAdapter implements DataAdapter {
     return rows.sort((a, b) => a.at - b.at || a.row.id.localeCompare(b.row.id)).map(({ row }) => row)
   }
 
+  // --- Batches ------------------------------------------------------------
+
+  async startBatch(input: {
+    first_day: string
+    last_day: string
+    plan: readonly { campaign_id: string; videos: number }[]
+  }): Promise<Batch> {
+    const stamp = now()
+    const batch: Batch = {
+      id: newId(),
+      user_id: this.userId,
+      first_day: input.first_day,
+      last_day: input.last_day,
+      ended_at: null,
+      created_at: stamp,
+      updated_at: stamp,
+    }
+    assertRow('batches', batch)
+    // One millisecond apart, so the rows keep the order he saw them in when
+    // he started - nothing reorders mid-week (batchRows).
+    const start = Date.parse(stamp)
+    const marks: BatchMark[] = input.plan.map((row, i) => ({
+      id: newId(),
+      user_id: this.userId,
+      batch_id: batch.id,
+      campaign_id: row.campaign_id,
+      stage: 'planned',
+      videos: row.videos,
+      undoes: null,
+      made_at: new Date(start + i).toISOString(),
+      updated_at: stamp,
+    }))
+    for (const mark of marks) {
+      if (mark.videos < 0) throw new DataError(`startBatch: a campaign cannot start with ${mark.videos} videos`)
+      assertRow('batch_marks', mark)
+    }
+
+    await this.tx([this.db.batches, this.db.batch_marks, this.db.campaigns, this.db._outbox], async (tx) => {
+      for (const mark of marks) {
+        if (!(await tx.table('campaigns').get(mark.campaign_id))) throw new DataError(`startBatch: no campaign ${mark.campaign_id}`)
+      }
+      // One batch at a time: the one still open ends here.
+      const open = openBatch((await tx.table('batches').toArray()) as Batch[], localToday())
+      if (open) {
+        const ended: Batch = { ...open, ended_at: stamp, updated_at: stamp }
+        await tx.table('batches').put(ended)
+        this.enqueue(tx, 'batches', ended.id, 'update', ended)
+      }
+      await tx.table('batches').add(batch)
+      this.enqueue(tx, 'batches', batch.id, 'insert', batch)
+      for (const mark of marks) {
+        await tx.table('batch_marks').add(mark)
+        this.enqueue(tx, 'batch_marks', mark.id, 'insert', mark)
+      }
+    })
+    return batch
+  }
+
+  async markBatch(input: { batch_id: string; campaign_id: string; stage: BatchStage; videos: number }): Promise<BatchMark> {
+    const stamp = now()
+    const mark: BatchMark = {
+      id: newId(),
+      user_id: this.userId,
+      batch_id: input.batch_id,
+      campaign_id: input.campaign_id,
+      stage: input.stage,
+      videos: input.videos,
+      undoes: null,
+      made_at: stamp,
+      updated_at: stamp,
+    }
+    assertRow('batch_marks', mark)
+    return this.tx([this.db.batches, this.db.batch_marks, this.db._outbox], async (tx) => {
+      const batch = (await tx.table('batches').get(input.batch_id)) as Batch | undefined
+      if (!batch) throw new DataError(`markBatch: no batch ${input.batch_id}`)
+      if (batch.ended_at !== null) throw new DataError('markBatch: this batch has ended')
+      const marks = (await tx.table('batch_marks').where('batch_id').equals(input.batch_id).toArray()) as BatchMark[]
+      const tally = tallyOf(marks, input.campaign_id)
+      const after = { ...tally, [input.stage]: tally[input.stage] + input.videos }
+      if (after.planned < after.filmed) {
+        throw new DataError(
+          input.stage === 'planned'
+            ? `markBatch: ${after.filmed} are already filmed, so it cannot go down to ${after.planned}`
+            : `markBatch: only ${tally.planned - tally.filmed} left to film`,
+        )
+      }
+      if (after.filmed < after.edited) throw new DataError(`markBatch: only ${tally.filmed - tally.edited} filmed and not edited`)
+      const row = { ...mark, made_at: nextMadeAt(marks, stamp) }
+      await tx.table('batch_marks').add(row)
+      this.enqueue(tx, 'batch_marks', row.id, 'insert', row)
+      return row
+    })
+  }
+
+  async undoBatchPress(batchId: string): Promise<BatchMark | null> {
+    return this.tx([this.db.batches, this.db.batch_marks, this.db._outbox], async (tx) => {
+      const batch = (await tx.table('batches').get(batchId)) as Batch | undefined
+      if (!batch || batch.ended_at !== null) return null
+      const marks = (await tx.table('batch_marks').where('batch_id').equals(batchId).toArray()) as BatchMark[]
+      const press = lastPress(marks)
+      if (!press) return null
+      const tally = tallyOf(marks, press.campaign_id)
+      if (press.stage === 'filmed' && tally.filmed - press.videos < tally.edited) {
+        throw new DataError('undoBatchPress: those videos are already edited')
+      }
+      const stamp = now()
+      const undo: BatchMark = {
+        id: newId(),
+        user_id: this.userId,
+        batch_id: batchId,
+        campaign_id: press.campaign_id,
+        stage: press.stage,
+        videos: -press.videos,
+        undoes: press.id,
+        made_at: nextMadeAt(marks, stamp),
+        updated_at: stamp,
+      }
+      assertRow('batch_marks', undo)
+      await tx.table('batch_marks').add(undo)
+      this.enqueue(tx, 'batch_marks', undo.id, 'insert', undo)
+      return undo
+    })
+  }
+
+  async endBatch(batchId: string): Promise<Batch> {
+    return this.tx([this.db.batches, this.db._outbox], async (tx) => {
+      const batch = (await tx.table('batches').get(batchId)) as Batch | undefined
+      if (!batch) throw new DataError(`endBatch: no batch ${batchId}`)
+      if (batch.ended_at !== null) return batch
+      const stamp = now()
+      const ended: Batch = { ...batch, ended_at: stamp, updated_at: stamp }
+      assertRow('batches', ended)
+      await tx.table('batches').put(ended)
+      this.enqueue(tx, 'batches', ended.id, 'update', ended)
+      return ended
+    })
+  }
+
+  async listBatches(): Promise<Batch[]> {
+    return this.db.batches.toArray()
+  }
+
+  async listBatchMarks(batchId: string): Promise<BatchMark[]> {
+    const rows = await this.db.batch_marks.where('batch_id').equals(batchId).toArray()
+    return rows.sort((a, b) => Date.parse(a.made_at) - Date.parse(b.made_at) || a.id.localeCompare(b.id))
+  }
+
   // --- Ideate notes ------------------------------------------------------
 
   async listIdeateNotes(options: { campaignId?: string; weekStart?: string } = {}): Promise<IdeateNote[]> {
@@ -1849,6 +2000,8 @@ export class LocalAdapter implements DataAdapter {
       trybe_videos,
       ideate_notes,
       coach_notes,
+      batches,
+      batch_marks,
       bonus_tiers,
       bonus_claims,
       time_estimates,
@@ -1873,6 +2026,8 @@ export class LocalAdapter implements DataAdapter {
       this.db.trybe_videos.toArray(),
       this.db.ideate_notes.toArray(),
       this.db.coach_notes.toArray(),
+      this.db.batches.toArray(),
+      this.db.batch_marks.toArray(),
       this.db.bonus_tiers.toArray(),
       this.db.bonus_claims.toArray(),
       this.db.time_estimates.toArray(),
@@ -1901,6 +2056,8 @@ export class LocalAdapter implements DataAdapter {
       trybe_videos,
       ideate_notes,
       coach_notes,
+      batches,
+      batch_marks,
       bonus_tiers,
       bonus_claims,
       time_estimates,
@@ -2215,6 +2372,15 @@ export const BACKUP_FORMAT_VERSION = 1
 
 /** Validates the envelope of an imported snapshot. Row-level validation is the
  *  caller's next step; this only establishes that there are arrays to check. */
+/** A mark's made_at: now, or a millisecond after the batch's latest mark when
+ *  two presses land in the same millisecond - Undo takes back the newest, so
+ *  the order has to be the order he pressed in. */
+function nextMadeAt(marks: readonly BatchMark[], stamp: string): string {
+  const latest = marks.reduce((max, m) => Math.max(max, Date.parse(m.made_at)), -Infinity)
+  const at = Date.parse(stamp)
+  return at > latest ? stamp : new Date(latest + 1).toISOString()
+}
+
 function parseSnapshot(snapshot: unknown): Record<TableName, unknown[]> {
   if (typeof snapshot !== 'object' || snapshot === null) {
     throw new DataError('import: expected a JSON object')

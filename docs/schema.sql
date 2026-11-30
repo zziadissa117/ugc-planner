@@ -69,6 +69,10 @@ create type currency_code as enum ('USD', 'CAD');
 -- undoes). History is only ever appended to.
 create type earnings_source as enum ('checkoff', 'reversal');
 
+-- What a batch mark counts (batch_marks): videos planned for the batch, videos
+-- filmed, videos edited.
+create type batch_stage as enum ('planned', 'filmed', 'edited');
+
 -- ---------------------------------------------------------------------------
 -- Campaigns
 -- ---------------------------------------------------------------------------
@@ -729,6 +733,57 @@ create table coach_notes (
 create index on coach_notes (user_id, updated_at);
 create index on coach_notes (campaign_id);
 
+-- A batch: the days he records for in one go. "It's Monday and I want my
+-- batch to be done by Sunday, so I record again Monday." first_day and
+-- last_day are the days it covers; it is open until ended_at is set or its
+-- last day has passed. How many videos it holds, and how many are filmed and
+-- edited, are never stored here: they are counted from batch_marks.
+create table batches (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references auth.users(id) on delete cascade,
+  first_day   date not null,
+  last_day    date not null,
+  -- Set when he ends it early. One past its last day is over without it.
+  ended_at    timestamptz default null,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  constraint batch_days_in_order check (last_day >= first_day)
+);
+
+create index on batches (user_id, created_at);
+
+-- Every number in a batch, one row per press, only ever added to. 'planned'
+-- rows are how many videos a campaign has in the batch (one per campaign at
+-- the start, 0 when he left it out, then a signed change whenever he changes
+-- the number); 'filmed' and 'edited' rows are his "+1" and "finished" presses.
+-- A campaign's figures are the sums. Undo is a further row with the opposite
+-- sign that names the press it takes back (undoes): pulls never remove rows,
+-- so a delete would leave the press counted on his other devices. Nothing here
+-- is a video row: the batch never touches videos, POST or the money.
+create table batch_marks (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references auth.users(id) on delete cascade,
+  batch_id    uuid not null references batches(id) on delete cascade,
+  campaign_id uuid not null references campaigns(id) on delete cascade,
+  stage       batch_stage not null,
+  videos      integer not null,
+  undoes      uuid default null references batch_marks(id) on delete cascade,
+  made_at     timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  -- A press adds videos; an undo takes them back; a planned row is any change,
+  -- 0 included (left out of the batch).
+  constraint batch_mark_sign check (
+    case
+      when undoes is not null then videos < 0
+      when stage = 'planned' then true
+      else videos > 0
+    end
+  )
+);
+
+create index on batch_marks (batch_id);
+create index on batch_marks (campaign_id);
+
 -- ---------------------------------------------------------------------------
 -- Row level security
 -- ---------------------------------------------------------------------------
@@ -754,6 +809,8 @@ alter table plan_blocks        enable row level security;
 alter table trybe_videos       enable row level security;
 alter table ideate_notes       enable row level security;
 alter table coach_notes        enable row level security;
+alter table batches            enable row level security;
+alter table batch_marks        enable row level security;
 alter table time_estimates     enable row level security;
 alter table user_settings      enable row level security;
 
@@ -764,7 +821,7 @@ begin
     'campaigns','campaign_accounts','campaign_documents','campaign_fields','campaign_angles','campaign_hooks',
     'campaign_rules','videos','video_posts','bonus_tiers','bonus_claims',
     'time_estimates','work_sessions','campaign_payouts','side_income','plan_blocks',
-    'trybe_videos','ideate_notes'
+    'trybe_videos','ideate_notes','batches','batch_marks'
   ]
   loop
     execute format(

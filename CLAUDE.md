@@ -17,7 +17,9 @@ and makes the account at the end; see `src/data/weeklyPlan.ts`.
 Five tabs:
 
 - **TODAY** (`src/screens/Now.tsx`), top to bottom as he ordered it: the week
-  as a calendar with a red now line, "Going out" (by campaign: videos out or
+  as a calendar with a red now line, the batch line ("put it on top of going
+  out": one line, "Plan a batch" or "84 of 297 edited", that opens `/batch` -
+  `BatchLine.tsx`; the list itself is never on TODAY), "Going out" (by campaign: videos out or
   scheduled today or this week against what it owes, "3 of 4", as small
   tiles two or three across - he found one row per campaign "too long
   vertically" - tap one for its videos, one line each, under its row; read
@@ -30,6 +32,19 @@ Five tabs:
   Postiz) has going out for it today and when - "1 posted · 9:04 am",
   "1 scheduled · 6:00 pm" (`LinedUpToday.tsx`, `videosByCampaign` in
   `goingOut.ts`). Read only, beside the name, never on a box.
+- **Batch** (`/batch`, `Batch.tsx`, `src/data/batch.ts`): the days he records
+  for in one go, at his request ("it's Monday and I want my batch done by
+  Sunday... it says do x amount of vids for each campaign and a little
+  tracker"). Set the rules - today or tomorrow, done by a day (a week by
+  default), a number per campaign worked out from `posts_per_week` (seven
+  days in a row are exactly the week), Nansen left out for him (made with the
+  cutter's Batch tab, `OWNER_LEFT_OUT_OF_BATCH`), a 0 kept from the last
+  batch - then "+1 filmed" / "+1 edited" per campaign, or a whole amount from
+  More, and one Undo. Every number is a `batch_marks` row, only ever added
+  (undo is a mark naming the press). It is **not** the removed FILM console
+  or EDIT backlog coming back: it is his own new request, and the one place
+  filmed and edited are counted. It never touches a video, a POST box or the
+  money, and never reads the cutter.
 - **CAMPAIGNS** (`Campaigns.tsx`, `NewCampaign.tsx`, `Campaign.tsx`): a
   campaign is typed in on one page - name, pay per video, videos a day,
   minimum views, platforms and accounts. High-quality campaigns (a minimum view

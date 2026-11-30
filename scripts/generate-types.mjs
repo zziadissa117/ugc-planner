@@ -206,6 +206,8 @@ const ROW_TYPE_NAMES = {
   trybe_videos: 'TrybeVideo',
   ideate_notes: 'IdeateNote',
   coach_notes: 'CoachNote',
+  batches: 'Batch',
+  batch_marks: 'BatchMark',
   bonus_tiers: 'BonusTier',
   bonus_claims: 'BonusClaim',
   time_estimates: 'TimeEstimate',

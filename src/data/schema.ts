@@ -179,6 +179,17 @@ export const EARNINGS_SOURCE_VALUES = [
   'reversal',
 ] as const satisfies readonly EarningsSource[]
 
+export type BatchStage =
+  | 'planned'
+  | 'filmed'
+  | 'edited'
+
+export const BATCH_STAGE_VALUES = [
+  'planned',
+  'filmed',
+  'edited',
+] as const satisfies readonly BatchStage[]
+
 // --- Row types -----------------------------------------------------------
 
 /** Mirrors `campaigns`. */
@@ -613,6 +624,40 @@ export interface CoachNote {
 export type NewCoachNote = Omit<CoachNote, 'user_id' | 'id' | 'campaign_id' | 'post_id' | 'post_url' | 'week_start' | 'created_at' | 'updated_at' | 'deleted_at'> &
   Partial<Pick<CoachNote, 'id' | 'campaign_id' | 'post_id' | 'post_url' | 'week_start' | 'created_at' | 'updated_at' | 'deleted_at'>>
 
+/** Mirrors `batches`. */
+export interface Batch {
+  id: string
+  user_id: string
+  first_day: string
+  last_day: string
+  ended_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** `batches` as supplied by a caller: user_id comes from the session, and
+ *  columns the database defaults are optional. */
+export type NewBatch = Omit<Batch, 'user_id' | 'id' | 'ended_at' | 'created_at' | 'updated_at'> &
+  Partial<Pick<Batch, 'id' | 'ended_at' | 'created_at' | 'updated_at'>>
+
+/** Mirrors `batch_marks`. */
+export interface BatchMark {
+  id: string
+  user_id: string
+  batch_id: string
+  campaign_id: string
+  stage: BatchStage
+  videos: number
+  undoes: string | null
+  made_at: string
+  updated_at: string
+}
+
+/** `batch_marks` as supplied by a caller: user_id comes from the session, and
+ *  columns the database defaults are optional. */
+export type NewBatchMark = Omit<BatchMark, 'user_id' | 'id' | 'undoes' | 'made_at' | 'updated_at'> &
+  Partial<Pick<BatchMark, 'id' | 'undoes' | 'made_at' | 'updated_at'>>
+
 // --- Table registry ------------------------------------------------------
 
 /** Every table, in dependency order: parents before children, so an import
@@ -641,6 +686,8 @@ export const TABLE_NAMES = [
   'trybe_videos',
   'ideate_notes',
   'coach_notes',
+  'batches',
+  'batch_marks',
 ] as const
 
 export type TableName = (typeof TABLE_NAMES)[number]
@@ -670,6 +717,8 @@ export interface TableRowMap {
   trybe_videos: TrybeVideo
   ideate_notes: IdeateNote
   coach_notes: CoachNote
+  batches: Batch
+  batch_marks: BatchMark
 }
 
 // --- Constraints carried over from the SQL --------------------------------
@@ -724,6 +773,12 @@ export const SQL_TABLE_CONSTRAINTS: Readonly<Record<string, readonly string[]>> 
   ],
   time_estimates: [
     "unique (user_id, setup)",
+  ],
+  batches: [
+    "constraint batch_days_in_order check (last_day >= first_day)",
+  ],
+  batch_marks: [
+    "constraint batch_mark_sign check ( case when undoes is not null then videos < 0 when stage = 'planned' then true else videos > 0 end )",
   ],
 }
 
@@ -1075,5 +1130,25 @@ export const SQL_COLUMNS: Readonly<Record<TableName, readonly { name: string; nu
     { name: 'created_at', nullable: false, sqlDefault: "now()" },
     { name: 'updated_at', nullable: false, sqlDefault: "now()" },
     { name: 'deleted_at', nullable: true, sqlDefault: "null" },
+  ],
+  batches: [
+    { name: 'id', nullable: false, sqlDefault: "gen_random_uuid()" },
+    { name: 'user_id', nullable: false, sqlDefault: null },
+    { name: 'first_day', nullable: false, sqlDefault: null },
+    { name: 'last_day', nullable: false, sqlDefault: null },
+    { name: 'ended_at', nullable: true, sqlDefault: "null" },
+    { name: 'created_at', nullable: false, sqlDefault: "now()" },
+    { name: 'updated_at', nullable: false, sqlDefault: "now()" },
+  ],
+  batch_marks: [
+    { name: 'id', nullable: false, sqlDefault: "gen_random_uuid()" },
+    { name: 'user_id', nullable: false, sqlDefault: null },
+    { name: 'batch_id', nullable: false, sqlDefault: null },
+    { name: 'campaign_id', nullable: false, sqlDefault: null },
+    { name: 'stage', nullable: false, sqlDefault: null },
+    { name: 'videos', nullable: false, sqlDefault: null },
+    { name: 'undoes', nullable: true, sqlDefault: "null" },
+    { name: 'made_at', nullable: false, sqlDefault: "now()" },
+    { name: 'updated_at', nullable: false, sqlDefault: "now()" },
   ],
 }

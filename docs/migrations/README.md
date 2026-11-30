@@ -56,6 +56,14 @@ have. coach_notes is **pull-only** - written by the `coach` Edge Function with
 the service role, SELECT-only for the student under RLS - so it is in
 `MIRRORED_TABLES` but also in `PULL_ONLY_TABLES` (`src/data/local/db.ts`), which
 keeps it out of every path that queues writes.
+0027 (`batches`: batches, batch_marks - the batch on TODAY) is written; the
+owner pastes it into the SQL editor. The build can ship first: both tables are
+in `MAY_BE_MISSING_ON_SERVER` (`src/data/sync.ts`), so until it is applied the
+pull skips them and their writes wait in the outbox without holding up the
+rest. Once it is applied, take them out of that set - for every other table a
+missing table must stop the sync.
+0024, 0025 and 0026 are live (checked 2026-11-30: trybe_videos, coach_notes
+and postiz_posts answer), whatever the lines below say.
 0026 (`postiz_posts`: postiz_posts, postiz_state - what the planner read from each
 user's own Postiz, and its hourly request count) is written but NOT yet applied.
 Server-only like 0015, so not in `schema.sql`; see `docs/POSTIZ_AND_COACH.md`.

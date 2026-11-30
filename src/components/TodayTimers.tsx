@@ -19,7 +19,7 @@ import { useCallback, useState, type ReactNode } from 'react'
 import { hours } from '../data/weeklyPlan'
 import { useData } from '../data/useData'
 import { useLoaded } from '../data/useLoaded'
-import { dayBounds, weekBounds } from '../todaySchedule'
+import { dayBounds, monthBounds, weekBounds } from '../todaySchedule'
 import { formatClock, isFinished, secondsLeft, type CountdownRecord } from '../warmupTimer'
 import { useTimers } from '../warmupTimers'
 import { PlusIcon } from './icons'
@@ -82,16 +82,21 @@ export function TrybeTimer({ minutes, now, lit }: { minutes: number; now: Date; 
 
   const day = dayBounds(now)
   const week = weekBounds(now)
-  const dayStart = day.from.getTime()
-  const weekStart = week.from.getTime()
-  const weekEnd = week.to.getTime()
-  // Read again when the week turns over, and after every tap.
+  const month = monthBounds(now)
+  // The week and the month, read together: a week can start in last month
+  // and a month runs past the week, so the read covers both.
+  const from = Math.min(week.from.getTime(), month.from.getTime())
+  const to = Math.max(week.to.getTime(), month.to.getTime())
+  // Read again when the week or month turns over, and after every tap.
   const [rows, reload] = useLoaded(
-    () => data.listTrybeVideos({ from: new Date(weekStart).toISOString(), to: new Date(weekEnd).toISOString() }),
-    [data, weekStart, weekEnd],
+    () => data.listTrybeVideos({ from: new Date(from).toISOString(), to: new Date(to).toISOString() }),
+    [data, from, to],
   )
-  const thisWeek = rows ?? []
-  const today = thisWeek.filter((row) => Date.parse(row.made_at) >= dayStart && Date.parse(row.made_at) < day.to.getTime())
+  const within = (span: { from: Date; to: Date }) =>
+    (rows ?? []).filter((row) => Date.parse(row.made_at) >= span.from.getTime() && Date.parse(row.made_at) < span.to.getTime())
+  const today = within(day)
+  const thisWeek = within(week)
+  const thisMonth = within(month)
   const last = today.at(-1)
 
   const plusOne = useCallback(async () => {
@@ -156,10 +161,11 @@ export function TrybeTimer({ minutes, now, lit }: { minutes: number; now: Date; 
         <PlusIcon className="h-6 w-6" strokeWidth={2} />1 video
       </Button>
 
-      <div className="flex items-end justify-between gap-4">
-        <div className="flex gap-10">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex gap-6 sm:gap-10">
           <Figure value={rows === null ? null : today.length} label="Today" />
           <Figure value={rows === null ? null : thisWeek.length} label="This week" />
+          <Figure value={rows === null ? null : thisMonth.length} label="This month" />
         </div>
         {last ? (
           <Button variant="ghost" size="small" onClick={() => void undo()} disabled={undoing}>

@@ -24,7 +24,8 @@ Five tabs:
   tiles two or three across - he found one row per campaign "too long
   vertically" - tap one for its videos, one line each, under its row; read
   only - `GoingOut.tsx`, `src/data/goingOut.ts`), today's
-  sessions, the Trybe timer with "+1 video" (`trybe_videos`), a countdown
+  sessions, the Trybe timer with "+1 video" (`trybe_videos`; counted today,
+  this week and this month, from the rows), a countdown
   "Used for warm-ups", and one "Hook generation" button (`/hooks`,
   `Hooks.tsx`). No posts row.
 - **POST** (`Posting.tsx`): "X of Y posts done today" and the tick grid.

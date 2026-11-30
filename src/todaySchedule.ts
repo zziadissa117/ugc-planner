@@ -97,6 +97,15 @@ export function dayBounds(now: Date): { from: Date; to: Date } {
   }
 }
 
+/** The calendar month holding `now`: midnight on the 1st to midnight on the
+ *  1st of the next. */
+export function monthBounds(now: Date): { from: Date; to: Date } {
+  return {
+    from: new Date(now.getFullYear(), now.getMonth(), 1),
+    to: new Date(now.getFullYear(), now.getMonth() + 1, 1),
+  }
+}
+
 /** The week he reads, Sunday to Sunday: midnight on the Sunday that started
  *  it to midnight on the next. */
 export function weekBounds(now: Date): { from: Date; to: Date } {

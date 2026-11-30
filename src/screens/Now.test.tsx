@@ -131,6 +131,27 @@ describe('Trybe videos', () => {
     expect(await adapter.listTrybeVideos()).toHaveLength(4)
   })
 
+  it('counts the month from the 1st, apart from the week', async () => {
+    // Today is Tuesday 24 November. The 3rd is this month but not this week;
+    // 31 October is neither.
+    await adapter.logTrybeVideo(at(22, 10))
+    await adapter.logTrybeVideo(at(3, 10))
+    await adapter.logTrybeVideo(new Date(2026, 9, 31, 10))
+    const first = renderScreen()
+    expect(await (await trybeLoaded()).findByText('This month: 2')).toBeInTheDocument()
+    expect(trybe().getByText('This week: 1')).toBeInTheDocument()
+    fireEvent.click(trybe().getByRole('button', { name: '+1 video' }))
+    expect(await trybe().findByText('This month: 3')).toBeInTheDocument()
+    first.unmount()
+
+    // Tuesday 1 December: Monday the 30th is this week, but last month.
+    await adapter.logTrybeVideo(new Date(2026, 10, 30, 10))
+    vi.setSystemTime(new Date(2026, 11, 1, 12))
+    renderScreen()
+    expect(await (await trybeLoaded()).findByText('This week: 1')).toBeInTheDocument()
+    expect(trybe().getByText('This month: 0')).toBeInTheDocument()
+  })
+
   it("undoes the last tap today, and offers nothing to undo before there is one", async () => {
     await adapter.logTrybeVideo(at(22, 10))
     renderScreen()

@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { render, screen } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 import { DataContext } from '../data/context'
@@ -50,6 +50,14 @@ function renderScreen() {
 
 describe('campaign analytics', () => {
   it("shows the month's views and flags an account under 200 in the last 24 hours", async () => {
+    // Mid-month, so "30 hours ago" is this month whatever day the suite runs
+    // on (on the 1st it was last month's, and the month read 0). Only the
+    // date is faked: IndexedDB still needs real timeouts.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, 24, 12))
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
     const yesterday = new Date(Date.now() - 30 * 3_600_000).toISOString()
     fetchCutterViews.mockResolvedValue([
       {

@@ -24,6 +24,7 @@ import type {
   CoachNote,
   Batch,
   BatchMark,
+  Bottleneck,
   IdeateNote,
   PlanBlock,
   SideIncome,
@@ -91,6 +92,7 @@ export class LocalDatabase extends Dexie {
   coach_notes!: EntityTable<CoachNote, 'id'>
   batches!: EntityTable<Batch, 'id'>
   batch_marks!: EntityTable<BatchMark, 'id'>
+  bottlenecks!: EntityTable<Bottleneck, 'id'>
   bonus_tiers!: EntityTable<BonusTier, 'id'>
   bonus_claims!: EntityTable<BonusClaim, 'id'>
   time_estimates!: EntityTable<TimeEstimate, 'id'>
@@ -378,6 +380,12 @@ export class LocalDatabase extends Dexie {
       batches: 'id, user_id, created_at',
       batch_marks: 'id, user_id, batch_id, campaign_id',
     })
+
+    // v16 adds bottlenecks: what he is stuck on, typed at the top of TODAY.
+    // A new table with nothing to fill, so no upgrade() is needed.
+    this.version(16).stores({
+      bottlenecks: 'id, user_id, created_at',
+    })
   }
 }
 
@@ -526,6 +534,7 @@ export const MIRRORED_TABLES: readonly TableName[] = [
   'coach_notes',
   'batches',
   'batch_marks',
+  'bottlenecks',
   'bonus_tiers',
   'bonus_claims',
   'time_estimates',

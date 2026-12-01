@@ -18,6 +18,7 @@ import type {
   Batch,
   BatchMark,
   BatchStage,
+  Bottleneck,
   BonusClaim,
   BonusTier,
   Campaign,
@@ -88,6 +89,7 @@ export interface BackupSnapshot {
   coach_notes: CoachNote[]
   batches: Batch[]
   batch_marks: BatchMark[]
+  bottlenecks: Bottleneck[]
   bonus_tiers: BonusTier[]
   bonus_claims: BonusClaim[]
   time_estimates: TimeEstimate[]
@@ -395,6 +397,18 @@ export interface DataAdapter {
   listBatches(): Promise<Batch[]>
   /** A batch's marks, oldest first. */
   listBatchMarks(batchId: string): Promise<BatchMark[]>
+
+  // --- Bottlenecks ------------------------------------------------------------
+  //
+  // What he is stuck on, typed at the top of TODAY. Solving one dates it and
+  // takes it off the list; nothing is deleted.
+
+  /** Every bottleneck, solved or not, oldest first. */
+  listBottlenecks(): Promise<Bottleneck[]>
+  /** Logs one, in his own words. */
+  addBottleneck(body: string): Promise<Bottleneck>
+  /** Marks it solved (now), or - with `solved` false - brings it back. */
+  setBottleneckSolved(id: string, solved: boolean): Promise<Bottleneck>
 
   // --- Ideate notes -----------------------------------------------------------
   //

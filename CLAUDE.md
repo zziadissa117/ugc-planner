@@ -16,14 +16,21 @@ and makes the account at the end; see `src/data/weeklyPlan.ts`.
 
 Five tabs:
 
-- **TODAY** (`src/screens/Now.tsx`), top to bottom as he ordered it: the week
+- **TODAY** (`src/screens/Now.tsx`), top to bottom as he ordered it:
+  Bottlenecks ("at the top I can also log all my bottle necks that I need to
+  focus on" - one line to add, a tap to solve; solved ones are kept, dated,
+  behind "3 solved" - `Bottlenecks.tsx`, `bottlenecks`), the week
   as a calendar with a red now line, the batch line ("put it on top of going
   out": one line, "Plan a batch" or "84 of 297 edited", that opens `/batch` -
   `BatchLine.tsx`; the list itself is never on TODAY), "Going out" (by campaign: videos out or
   scheduled today or this week against what it owes, "3 of 4", as small
   tiles two or three across - he found one row per campaign "too long
   vertically" - tap one for its videos, one line each, under its row; read
-  only - `GoingOut.tsx`, `src/data/goingOut.ts`), today's
+  only - `GoingOut.tsx`, `src/data/goingOut.ts`), Notes (every note he put
+  in for each campaign - its IDEATE notes and its campaign page Notes box -
+  as tiles like Going out's, "visible without making a long list"; tap one
+  for all its notes in full under its row; read only - `CampaignNotes.tsx`;
+  hidden until a campaign has a note), today's
   sessions, the Trybe timer with "+1 video" (`trybe_videos`; counted today,
   this week and this month, from the rows), a countdown
   "Used for warm-ups", and one "Hook generation" button (`/hooks`,

@@ -31,6 +31,7 @@ import {
   VIDEO_PHASE_VALUES,
   type Batch,
   type BatchMark,
+  type Bottleneck,
   type BonusClaim,
   type BonusTier,
   type Campaign,
@@ -593,6 +594,24 @@ export function assertBatchMark(row: BatchMark): void {
   timestamp(t, 'updated_at', row.updated_at, { nullable: false })
 }
 
+/** The longest bottleneck the SQL takes: `char_length(body) between 1 and 500`. */
+export const BOTTLENECK_MAX_LENGTH = 500
+
+export function assertBottleneck(row: Bottleneck): void {
+  const t: TableName = 'bottlenecks'
+  text(t, 'id', row.id, { nullable: false })
+  text(t, 'user_id', row.user_id, { nullable: false })
+  text(t, 'body', row.body, { nullable: false })
+  // Characters, not UTF-16 units, as char_length counts them.
+  const length = Array.from(row.body).length
+  if (length < 1 || length > BOTTLENECK_MAX_LENGTH) {
+    fail(t, 'body_check', `body must be 1 to ${BOTTLENECK_MAX_LENGTH} characters, got ${length}`)
+  }
+  timestamp(t, 'created_at', row.created_at, { nullable: false })
+  timestamp(t, 'solved_at', row.solved_at, { nullable: true })
+  timestamp(t, 'updated_at', row.updated_at, { nullable: false })
+}
+
 /** Dispatch by table name. Used by the importer, which is handed arbitrary
  *  JSON and must not trust a single field of it. */
 const VALIDATORS = {
@@ -617,6 +636,7 @@ const VALIDATORS = {
   coach_notes: assertCoachNote,
   batches: assertBatch,
   batch_marks: assertBatchMark,
+  bottlenecks: assertBottleneck,
   bonus_tiers: assertBonusTier,
   bonus_claims: assertBonusClaim,
   time_estimates: assertTimeEstimate,

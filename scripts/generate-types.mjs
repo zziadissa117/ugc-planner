@@ -208,6 +208,7 @@ const ROW_TYPE_NAMES = {
   coach_notes: 'CoachNote',
   batches: 'Batch',
   batch_marks: 'BatchMark',
+  bottlenecks: 'Bottleneck',
   bonus_tiers: 'BonusTier',
   bonus_claims: 'BonusClaim',
   time_estimates: 'TimeEstimate',

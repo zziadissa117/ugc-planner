@@ -658,6 +658,21 @@ export interface BatchMark {
 export type NewBatchMark = Omit<BatchMark, 'user_id' | 'id' | 'undoes' | 'made_at' | 'updated_at'> &
   Partial<Pick<BatchMark, 'id' | 'undoes' | 'made_at' | 'updated_at'>>
 
+/** Mirrors `bottlenecks`. */
+export interface Bottleneck {
+  id: string
+  user_id: string
+  body: string
+  created_at: string
+  solved_at: string | null
+  updated_at: string
+}
+
+/** `bottlenecks` as supplied by a caller: user_id comes from the session, and
+ *  columns the database defaults are optional. */
+export type NewBottleneck = Omit<Bottleneck, 'user_id' | 'id' | 'created_at' | 'solved_at' | 'updated_at'> &
+  Partial<Pick<Bottleneck, 'id' | 'created_at' | 'solved_at' | 'updated_at'>>
+
 // --- Table registry ------------------------------------------------------
 
 /** Every table, in dependency order: parents before children, so an import
@@ -688,6 +703,7 @@ export const TABLE_NAMES = [
   'coach_notes',
   'batches',
   'batch_marks',
+  'bottlenecks',
 ] as const
 
 export type TableName = (typeof TABLE_NAMES)[number]
@@ -719,6 +735,7 @@ export interface TableRowMap {
   coach_notes: CoachNote
   batches: Batch
   batch_marks: BatchMark
+  bottlenecks: Bottleneck
 }
 
 // --- Constraints carried over from the SQL --------------------------------
@@ -851,6 +868,9 @@ export const SQL_COLUMN_CHECKS: Readonly<Record<string, Readonly<Record<string, 
   coach_notes: {
     week_start: ["check (week_start is null or extract(dow from week_start) = 0)"],
     body: ["check (char_length(body) between 1 and 4000)"],
+  },
+  bottlenecks: {
+    body: ["check (char_length(body) between 1 and 500)"],
   },
 }
 
@@ -1149,6 +1169,14 @@ export const SQL_COLUMNS: Readonly<Record<TableName, readonly { name: string; nu
     { name: 'videos', nullable: false, sqlDefault: null },
     { name: 'undoes', nullable: true, sqlDefault: "null" },
     { name: 'made_at', nullable: false, sqlDefault: "now()" },
+    { name: 'updated_at', nullable: false, sqlDefault: "now()" },
+  ],
+  bottlenecks: [
+    { name: 'id', nullable: false, sqlDefault: "gen_random_uuid()" },
+    { name: 'user_id', nullable: false, sqlDefault: null },
+    { name: 'body', nullable: false, sqlDefault: null },
+    { name: 'created_at', nullable: false, sqlDefault: "now()" },
+    { name: 'solved_at', nullable: true, sqlDefault: "null" },
     { name: 'updated_at', nullable: false, sqlDefault: "now()" },
   ],
 }

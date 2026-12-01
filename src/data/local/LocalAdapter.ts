@@ -52,6 +52,7 @@ import type {
   Batch,
   BatchMark,
   BatchStage,
+  Bottleneck,
   NewBonusTier,
   NewCampaign,
   NewCampaignAccount,
@@ -1349,6 +1350,51 @@ export class LocalAdapter implements DataAdapter {
     return rows.sort((a, b) => Date.parse(a.made_at) - Date.parse(b.made_at) || a.id.localeCompare(b.id))
   }
 
+  // --- Bottlenecks ----------------------------------------------------------
+
+  async listBottlenecks(): Promise<Bottleneck[]> {
+    const rows = await this.db.bottlenecks.toArray()
+    return rows.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id.localeCompare(b.id))
+  }
+
+  async addBottleneck(body: string): Promise<Bottleneck> {
+    const stamp = now()
+    const draft: Bottleneck = {
+      id: newId(),
+      user_id: this.userId,
+      body: body.trim(),
+      created_at: stamp,
+      solved_at: null,
+      updated_at: stamp,
+    }
+    assertRow('bottlenecks', draft)
+    return this.tx([this.db.bottlenecks, this.db._outbox], async (tx) => {
+      // Listed in the order he logged them: a millisecond after the latest
+      // one if two land in the same millisecond.
+      const latest = ((await tx.table('bottlenecks').toArray()) as Bottleneck[]).reduce(
+        (max, b) => Math.max(max, Date.parse(b.created_at)),
+        -Infinity,
+      )
+      const row = Date.parse(stamp) > latest ? draft : { ...draft, created_at: new Date(latest + 1).toISOString() }
+      await tx.table('bottlenecks').add(row)
+      this.enqueue(tx, 'bottlenecks', row.id, 'insert', row)
+      return row
+    })
+  }
+
+  async setBottleneckSolved(id: string, solved: boolean): Promise<Bottleneck> {
+    return this.tx([this.db.bottlenecks, this.db._outbox], async (tx) => {
+      const existing = (await tx.table('bottlenecks').get(id)) as Bottleneck | undefined
+      if (!existing) throw new DataError(`setBottleneckSolved: no bottleneck ${id}`)
+      const stamp = now()
+      const row: Bottleneck = { ...existing, solved_at: solved ? stamp : null, updated_at: stamp }
+      assertRow('bottlenecks', row)
+      await tx.table('bottlenecks').put(row)
+      this.enqueue(tx, 'bottlenecks', row.id, 'update', row)
+      return row
+    })
+  }
+
   // --- Ideate notes ------------------------------------------------------
 
   async listIdeateNotes(options: { campaignId?: string; weekStart?: string } = {}): Promise<IdeateNote[]> {
@@ -2002,6 +2048,7 @@ export class LocalAdapter implements DataAdapter {
       coach_notes,
       batches,
       batch_marks,
+      bottlenecks,
       bonus_tiers,
       bonus_claims,
       time_estimates,
@@ -2028,6 +2075,7 @@ export class LocalAdapter implements DataAdapter {
       this.db.coach_notes.toArray(),
       this.db.batches.toArray(),
       this.db.batch_marks.toArray(),
+      this.db.bottlenecks.toArray(),
       this.db.bonus_tiers.toArray(),
       this.db.bonus_claims.toArray(),
       this.db.time_estimates.toArray(),
@@ -2058,6 +2106,7 @@ export class LocalAdapter implements DataAdapter {
       coach_notes,
       batches,
       batch_marks,
+      bottlenecks,
       bonus_tiers,
       bonus_claims,
       time_estimates,

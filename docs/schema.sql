@@ -784,6 +784,21 @@ create table batch_marks (
 create index on batch_marks (batch_id);
 create index on batch_marks (campaign_id);
 
+-- What is holding him back, typed at the top of TODAY: "log all my bottle
+-- necks that I need to focus on". One line each, his own words. Solving one
+-- dates it (solved_at) and takes it off the list; it is kept, so it can be
+-- brought back, and never deleted.
+create table bottlenecks (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references auth.users(id) on delete cascade,
+  body        text not null check (char_length(body) between 1 and 500),
+  created_at  timestamptz not null default now(),
+  solved_at   timestamptz default null,
+  updated_at  timestamptz not null default now()
+);
+
+create index on bottlenecks (user_id, created_at);
+
 -- ---------------------------------------------------------------------------
 -- Row level security
 -- ---------------------------------------------------------------------------
@@ -811,6 +826,7 @@ alter table ideate_notes       enable row level security;
 alter table coach_notes        enable row level security;
 alter table batches            enable row level security;
 alter table batch_marks        enable row level security;
+alter table bottlenecks        enable row level security;
 alter table time_estimates     enable row level security;
 alter table user_settings      enable row level security;
 
@@ -821,7 +837,7 @@ begin
     'campaigns','campaign_accounts','campaign_documents','campaign_fields','campaign_angles','campaign_hooks',
     'campaign_rules','videos','video_posts','bonus_tiers','bonus_claims',
     'time_estimates','work_sessions','campaign_payouts','side_income','plan_blocks',
-    'trybe_videos','ideate_notes','batches','batch_marks'
+    'trybe_videos','ideate_notes','batches','batch_marks','bottlenecks'
   ]
   loop
     execute format(

@@ -20,6 +20,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { BatchLine } from '../components/BatchLine'
+import { Bottlenecks } from '../components/Bottlenecks'
+import { CampaignNotes } from '../components/CampaignNotes'
 import { GoingOut } from '../components/GoingOut'
 import { SparkIcon } from '../components/icons'
 import { TrybeTimer, WarmupCountdown } from '../components/TodayTimers'
@@ -99,6 +101,9 @@ export function Now() {
 
   return (
     <section className="mx-auto flex w-full max-w-3xl flex-col gap-8">
+      {/* At the top, at his request: what is holding him back. */}
+      <Bottlenecks />
+
       <section className="flex flex-col gap-3" aria-label="My week">
         <SectionLabel
           trailing={
@@ -117,6 +122,8 @@ export function Now() {
         <BatchLine today={day} />
         <GoingOut now={now} />
       </div>
+
+      <CampaignNotes />
 
       <ScreenHeader
         kicker="Today"

@@ -30,6 +30,7 @@ export const PULL_CURSOR_COLUMN: Readonly<Record<TableName, string>> = {
   batches: 'updated_at',
   // Never updated, so updated_at is when it was written.
   batch_marks: 'updated_at',
+  bottlenecks: 'updated_at',
   bonus_tiers: 'updated_at',
   bonus_claims: 'updated_at',
   time_estimates: 'updated_at',
@@ -43,7 +44,7 @@ export const PULL_CURSOR_COLUMN: Readonly<Record<TableName, string>> = {
  *  Only the newest tables, and only until their migration is known to be
  *  live (docs/migrations/README.md) - for any other table a missing table is
  *  a real fault and must stop the sync. */
-export const MAY_BE_MISSING_ON_SERVER: ReadonlySet<TableName> = new Set<TableName>(['batches', 'batch_marks'])
+export const MAY_BE_MISSING_ON_SERVER: ReadonlySet<TableName> = new Set<TableName>(['batches', 'batch_marks', 'bottlenecks'])
 
 /** Tables with a second unique key besides `id`, where two devices can each
  *  mint their own id for what the server holds as one row - a campaign's pay,

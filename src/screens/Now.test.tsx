@@ -409,6 +409,74 @@ describe('going out', () => {
   })
 })
 
+describe('bottlenecks', () => {
+  const box = () => within(screen.getByRole('region', { name: 'Bottlenecks' }))
+
+  it('sits at the very top of TODAY', async () => {
+    renderScreen()
+    const top = await screen.findByRole('region', { name: 'Bottlenecks' })
+    const week = await screen.findByRole('region', { name: 'My week' })
+    expect(top.compareDocumentPosition(week) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('logs one, solves it off the list, and brings it back', async () => {
+    renderScreen()
+    await screen.findByRole('region', { name: 'Bottlenecks' })
+    fireEvent.change(box().getByRole('textbox', { name: 'New bottleneck' }), { target: { value: 'Hooks are weak on Pumpfun' } })
+    fireEvent.click(box().getByRole('button', { name: 'Add' }))
+    expect(await box().findByText('Hooks are weak on Pumpfun')).toBeInTheDocument()
+    expect(box().getByText('1 to fix')).toBeInTheDocument()
+    expect(box().getByRole('textbox', { name: 'New bottleneck' })).toHaveValue('')
+
+    fireEvent.click(box().getByRole('button', { name: 'Solved: Hooks are weak on Pumpfun' }))
+    await waitFor(() => expect(box().queryByRole('list', { name: 'To fix' })).toBeNull())
+    fireEvent.click(box().getByRole('button', { name: '1 solved' }))
+    fireEvent.click(await box().findByRole('button', { name: 'Bring back' }))
+    expect(await box().findByRole('button', { name: 'Solved: Hooks are weak on Pumpfun' })).toBeInTheDocument()
+    expect((await adapter.listBottlenecks())[0].solved_at).toBeNull()
+  })
+})
+
+describe('notes on TODAY', () => {
+  it('is not there until a campaign has a note', async () => {
+    renderScreen()
+    await screen.findByRole('region', { name: 'Hooks' })
+    expect(screen.queryByRole('region', { name: 'Notes' })).toBeNull()
+  })
+
+  it('shows a tile per campaign with notes, and opens every note in full under it', async () => {
+    await adapter.saveIdeateNote({ campaign_id: INFLOW_CAMPAIGN_ID, account_id: null, week_start: '2026-11-15', body: 'Old idea\nsecond line' })
+    await adapter.saveIdeateNote({ campaign_id: INFLOW_CAMPAIGN_ID, account_id: null, week_start: '2026-11-22', body: 'Open on the product' })
+    await adapter.setCampaignField({
+      campaign_id: INFLOW_CAMPAIGN_ID,
+      field_key: 'notes',
+      field_value: 'Brand wants no cursing',
+      source: 'user_entered',
+      source_quote: null,
+      source_document_id: null,
+    })
+    renderScreen()
+    const notes = within(await screen.findByRole('region', { name: 'Notes' }))
+    expect(notes.getByText('3 notes')).toBeInTheDocument()
+    const tile = notes.getByRole('button', { name: /^Inflow/ })
+    // The newest note's first line, on the tile.
+    expect(tile).toHaveTextContent('Open on the product')
+    expect(tile).toHaveAttribute('aria-expanded', 'false')
+
+    fireEvent.click(tile)
+    const all = within(notes.getByRole('list', { name: 'Inflow notes' })).getAllByRole('listitem')
+    expect(all[0]).toHaveTextContent('Week of Nov 22')
+    expect(all[0]).toHaveTextContent('Open on the product')
+    expect(all[1]).toHaveTextContent('Old idea')
+    expect(all[1]).toHaveTextContent('second line')
+    expect(all[2]).toHaveTextContent('Campaign page')
+    expect(all[2]).toHaveTextContent('Brand wants no cursing')
+
+    fireEvent.click(tile)
+    expect(notes.queryByRole('list', { name: 'Inflow notes' })).toBeNull()
+  })
+})
+
 describe('what is gone', () => {
   it('has no FILM console, no tiles, no edit backlog, no warm-up queue and no dictated list', async () => {
     // A filmed video used to put "Mark edited" here.

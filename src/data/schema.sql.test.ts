@@ -27,6 +27,7 @@ import MIGRATION_0023 from '../../docs/migrations/0023_weekly_plan.sql?raw'
 import MIGRATION_0024 from '../../docs/migrations/0024_trybe_and_ideate.sql?raw'
 import MIGRATION_0025 from '../../docs/migrations/0025_coach_notes.sql?raw'
 import MIGRATION_0027 from '../../docs/migrations/0027_batches.sql?raw'
+import MIGRATION_0028 from '../../docs/migrations/0028_bottlenecks.sql?raw'
 import SCHEMA_BEFORE_0016 from '../../docs/migrations/fixtures/schema.before-0016.sql?raw'
 
 /** The pieces Supabase supplies that plain Postgres does not. */
@@ -75,6 +76,7 @@ describe('docs/schema.sql', () => {
       'batches',
       'bonus_claims',
       'bonus_tiers',
+      'bottlenecks',
       'campaign_accounts',
       'campaign_angles',
       'campaign_documents',
@@ -128,7 +130,7 @@ describe('docs/schema.sql', () => {
        join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity`,
     )
-    expect(rls.rows).toHaveLength(25)
+    expect(rls.rows).toHaveLength(26)
   })
 
   it.each(['phase_events', 'warmup_events', 'earnings_events'])(
@@ -685,6 +687,60 @@ describe('docs/migrations/0027_batches.sql', () => {
   }, 120_000)
 })
 
+describe('bottlenecks', () => {
+  it('takes one line in his own words, solved or not, and refuses an empty one or one over 500 characters', async () => {
+    await db.exec(`insert into bottlenecks (user_id, body) values ('${USER}', 'Hooks are weak on Pumpfun')`)
+    await db.exec(`insert into bottlenecks (user_id, body, solved_at) values ('${USER}', 'Editing takes too long', now())`)
+    await expect(db.exec(`insert into bottlenecks (user_id, body) values ('${USER}', '')`)).rejects.toThrow()
+    await expect(db.exec(`insert into bottlenecks (user_id, body) values ('${USER}', repeat('x', 501))`)).rejects.toThrow()
+  })
+
+  it('is owner-only, like every other table', async () => {
+    await expectOwnerOnly(db, 'bottlenecks')
+  })
+})
+
+describe('docs/migrations/0028_bottlenecks.sql', () => {
+  it('adds the table to a database that ran everything before it, and can be run twice', async () => {
+    const old = new PGlite()
+    try {
+      await old.exec(SUPABASE_STUB)
+      await old.exec(`insert into auth.users (id) values ('${USER}')`)
+      await old.exec(SCHEMA_BEFORE_0016)
+      for (const migration of [
+        MIGRATION_0016,
+        MIGRATION_0017,
+        MIGRATION_0018,
+        MIGRATION_0019,
+        MIGRATION_0022,
+        MIGRATION_0023,
+        MIGRATION_0024,
+        MIGRATION_0025,
+        MIGRATION_0027,
+      ]) {
+        await old.exec(migration)
+      }
+      await old.exec(MIGRATION_0028)
+      await old.exec(MIGRATION_0028)
+      await expectOwnerOnly(old, 'bottlenecks')
+      await old.exec(`insert into bottlenecks (user_id, body) values ('${USER}', 'Batch on Monday')`)
+    } finally {
+      await old.close()
+    }
+  }, 120_000)
+
+  it('runs on a schema that already has it', async () => {
+    const full = new PGlite()
+    try {
+      await full.exec(SUPABASE_STUB)
+      await full.exec(SCHEMA)
+      await full.exec(MIGRATION_0028)
+    } finally {
+      await full.close()
+    }
+  }, 120_000)
+})
+
 /** auth.uid() the way Supabase defines it - the `sub` claim PostgREST sets on
  *  each request - so a test can act as one user and then another. Plus the
  *  grants Supabase gives `authenticated` on every table, so a refusal below is
@@ -964,6 +1020,8 @@ describe('docs/migrations/0016_weekly_pay_payouts_earnings.sql', () => {
       await migrated.exec(MIGRATION_0025)
       await migrated.exec(MIGRATION_0027)
       await migrated.exec(MIGRATION_0027)
+      await migrated.exec(MIGRATION_0028)
+      await migrated.exec(MIGRATION_0028)
       // If the migration and schema.sql ever describe different tables, a
       // fresh project and an upgraded one would not be the same project.
       expect((await columns(migrated)).rows).toEqual((await columns(db)).rows)

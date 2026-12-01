@@ -64,9 +64,11 @@ their owner policies and RLS, the batch_stage enum, and the REST API answering
 pull skipped them and their writes waited without holding up the rest. They
 can come out of that set with the next change that ships - for every other
 table a missing table must stop the sync.
-0028 (`bottlenecks`: what he is stuck on, at the top of TODAY) is written; the
-owner pastes it into the SQL editor. Like 0027 it can ship before it is
-applied: `bottlenecks` is in `MAY_BE_MISSING_ON_SERVER`.
+0028 (`bottlenecks`: what he is stuck on, at the top of TODAY) was applied on
+2026-12-01 by the owner in the SQL editor; checked afterwards (the table, its
+owner policy and RLS, and the REST API answering 200). It shipped before the
+SQL, covered by `MAY_BE_MISSING_ON_SERVER`, and can come out of that set with
+the next change that ships.
 0024, 0025 and 0026 are live (checked 2026-11-30: trybe_videos, coach_notes
 and postiz_posts answer), whatever the lines below say.
 0026 (`postiz_posts`: postiz_posts, postiz_state - what the planner read from each

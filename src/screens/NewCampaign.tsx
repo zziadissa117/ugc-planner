@@ -1,8 +1,10 @@
 // A new campaign, typed in on one page.
 //
-// No brief or contract upload any more: he types the deal in. The name, how
-// it pays (Base, CPM, % of ad spend, % of GMV or Base + CPM, and the amounts
-// for the one picked), how many videos, whether they have to be high quality (a
+// No brief or contract upload any more: he types the deal in. The name,
+// whether it is media maxing or Trybe (videos sent to the brand: no accounts,
+// so no platforms or logins are asked), how it pays (Base, CPM, % of ad
+// spend, % of GMV or Base + CPM, and the amounts for the one picked), how
+// many videos, whether they have to be high quality (a
 // minimum number of views), where they go, and the login for each account -
 // asked for right here, under a red warning, because a campaign nobody can
 // log into is the one that gets left until it is too late.
@@ -26,9 +28,10 @@ import { ChoiceCard } from '../components/roadmap'
 import { CARD_CLASS, INPUT_CLASS, buttonClass } from '../components/styles'
 import { Button, ScreenHeader, SectionLabel } from '../components/ui'
 import { parseCount, parseDollarsToCents, saveFieldValue } from '../data/campaignFields'
+import { CAMPAIGN_KINDS } from '../data/campaignKind'
 import { plainError } from '../data/errorText'
 import { hasBasePay, hasCpm, isShare, parsePercentToBps, shareOf } from '../data/payModel'
-import type { PayModel } from '../data/schema'
+import type { CampaignKind, PayModel } from '../data/schema'
 import { useData } from '../data/useData'
 import { parseViews } from '../data/views'
 import { GENERATION_BRIEF_KEY } from '../hooks/generateHooks'
@@ -57,6 +60,7 @@ export function NewCampaign() {
   const navigate = useNavigate()
 
   const [name, setName] = useState('')
+  const [kind, setKind] = useState<CampaignKind>('media_maxing')
   const [payModel, setPayModel] = useState<PayModel>('base')
   const [rate, setRate] = useState('')
   const [cpm, setCpm] = useState('')
@@ -76,6 +80,7 @@ export function NewCampaign() {
   const usesRate = hasBasePay(paid)
   const usesCpm = hasCpm(paid)
   const usesShare = isShare(paid)
+  const trybe = kind === 'trybe'
   const cents = !usesRate || rate.trim() === '' ? null : parseDollarsToCents(rate)
   const rateInvalid = usesRate && rate.trim() !== '' && cents === null
   const cpmCents = !usesCpm || cpm.trim() === '' ? null : parseDollarsToCents(cpm)
@@ -134,9 +139,12 @@ export function NewCampaign() {
           cycle_size: null,
           posts_per_week: day * 7,
           min_views: views,
+          kind,
         })
         let order = 0
-        for (const draft of accounts) {
+        // A Trybe campaign has no accounts: any picked before switching to
+        // Trybe are not part of it.
+        for (const draft of trybe ? [] : accounts) {
           await tx.addCampaignAccount({
             campaign_id: created.id,
             platform: draft.platform,
@@ -173,6 +181,24 @@ export function NewCampaign() {
             autoComplete="off"
             className={`${INPUT_CLASS} w-full text-base`}
           />
+        )}
+      </Question>
+
+      <Question label="What kind of campaign?" group>
+        {(id) => (
+          <div role="radiogroup" aria-labelledby={id} className="grid gap-3 sm:grid-cols-2">
+            {CAMPAIGN_KINDS.map((option, index) => (
+              <ChoiceCard
+                key={option.id}
+                index={index}
+                selected={kind === option.id}
+                onSelect={() => setKind(option.id)}
+                title={option.label}
+              >
+                <span className="meta text-state-later">{option.detail}</span>
+              </ChoiceCard>
+            ))}
+          </div>
         )}
       </Question>
 
@@ -263,66 +289,71 @@ export function NewCampaign() {
         )}
       </Question>
 
-      <div className="flex flex-col gap-4">
-        <SectionLabel>Platforms</SectionLabel>
-        <div role="group" aria-label="Platforms" className="flex flex-wrap gap-2">
-          {KNOWN_PLATFORMS.map((platform) => {
-            const on = accounts.some((a) => a.platform === platform)
-            return (
-              <button
-                key={platform}
-                type="button"
-                aria-pressed={on}
-                onClick={() => togglePlatform(platform)}
-                className={[
-                  'press min-h-11 rounded-full border px-4 text-sm font-semibold transition-colors duration-200',
-                  on ? 'border-brand/70 bg-brand/10 text-text' : 'border-edge text-text-dim hover:border-edge-lit hover:text-text',
-                ].join(' ')}
-              >
-                {platform}
-              </button>
-            )
-          })}
-        </div>
-      </div>
+      {/* Trybe: the videos go to the brand, so no platforms and no logins. */}
+      {trybe ? null : (
+        <>
+          <div className="flex flex-col gap-4">
+            <SectionLabel>Platforms</SectionLabel>
+            <div role="group" aria-label="Platforms" className="flex flex-wrap gap-2">
+              {KNOWN_PLATFORMS.map((platform) => {
+                const on = accounts.some((a) => a.platform === platform)
+                return (
+                  <button
+                    key={platform}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => togglePlatform(platform)}
+                    className={[
+                      'press min-h-11 rounded-full border px-4 text-sm font-semibold transition-colors duration-200',
+                      on ? 'border-brand/70 bg-brand/10 text-text' : 'border-edge text-text-dim hover:border-edge-lit hover:text-text',
+                    ].join(' ')}
+                  >
+                    {platform}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
 
-      <div className="flex flex-col gap-4">
-        <SectionLabel>Accounts</SectionLabel>
-        {accountsAdded ? null : <AccountsWarning />}
-        {accounts.length === 0 ? (
-          <p className="text-base text-text-dim">Pick a platform above and put its login here.</p>
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {accounts.map((draft) => (
-              <li key={draft.platform} className={`${CARD_CLASS} flex flex-col gap-3 p-4`}>
-                <span className="text-lg font-semibold text-text">{draft.platform}</span>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <LoginBox
-                    name="Username"
-                    label={`${draft.platform} handle`}
-                    value={draft.handle}
-                    onChange={(value) => setAccount(draft.platform, 'handle', value)}
-                    placeholder="@handle"
-                  />
-                  <LoginBox
-                    name="Email"
-                    label={`${draft.platform} email`}
-                    value={draft.email}
-                    onChange={(value) => setAccount(draft.platform, 'email', value)}
-                  />
-                  <LoginBox
-                    name="Password"
-                    label={`${draft.platform} password`}
-                    value={draft.password}
-                    onChange={(value) => setAccount(draft.platform, 'password', value)}
-                    secret
-                  />
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+          <div className="flex flex-col gap-4">
+            <SectionLabel>Accounts</SectionLabel>
+            {accountsAdded ? null : <AccountsWarning />}
+            {accounts.length === 0 ? (
+              <p className="text-base text-text-dim">Pick a platform above and put its login here.</p>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {accounts.map((draft) => (
+                  <li key={draft.platform} className={`${CARD_CLASS} flex flex-col gap-3 p-4`}>
+                    <span className="text-lg font-semibold text-text">{draft.platform}</span>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <LoginBox
+                        name="Username"
+                        label={`${draft.platform} handle`}
+                        value={draft.handle}
+                        onChange={(value) => setAccount(draft.platform, 'handle', value)}
+                        placeholder="@handle"
+                      />
+                      <LoginBox
+                        name="Email"
+                        label={`${draft.platform} email`}
+                        value={draft.email}
+                        onChange={(value) => setAccount(draft.platform, 'email', value)}
+                      />
+                      <LoginBox
+                        name="Password"
+                        label={`${draft.platform} password`}
+                        value={draft.password}
+                        onChange={(value) => setAccount(draft.platform, 'password', value)}
+                        secret
+                      />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </>
+      )}
 
       <Question label="Product & hook ideas" hint="Optional. Hooks get written from this.">
         {(id) => (

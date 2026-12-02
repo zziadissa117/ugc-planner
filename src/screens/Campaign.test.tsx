@@ -708,3 +708,27 @@ describe('how it pays', () => {
     await waitFor(async () => expect((await adapter.getCampaign(campaign.id))?.share_bps).toBe(750))
   })
 })
+
+describe('a Trybe campaign', () => {
+  it('has no accounts section, no platforms and no warning to add accounts', async () => {
+    const campaign = await bareCampaign()
+    await adapter.updateCampaign(campaign.id, { kind: 'trybe' })
+    await renderCampaign(campaign.id, 'Vertus')
+
+    expect(screen.queryByText(/add your accounts now/i)).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Accounts' })).toBeNull()
+    expect(screen.queryByText('Platforms')).toBeNull()
+  })
+
+  it('is set from More, for a campaign made before there was a choice', async () => {
+    const user = userEvent.setup()
+    const campaign = await bareCampaign()
+    await renderCampaign(campaign.id, 'Vertus')
+    expect(await screen.findByText(/add your accounts now/i)).toBeInTheDocument()
+
+    await user.click(screen.getByText('More'))
+    await user.click(screen.getByRole('button', { name: 'Trybe campaign' }))
+    await waitFor(async () => expect((await adapter.getCampaign(campaign.id))?.kind).toBe('trybe'))
+    await waitFor(() => expect(screen.queryByText(/add your accounts now/i)).toBeNull())
+  })
+})

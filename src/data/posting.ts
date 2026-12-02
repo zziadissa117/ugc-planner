@@ -22,6 +22,7 @@
 //      refuse. "Nothing ready to post" was the app telling him his own work
 //      did not happen.
 
+import { isTrybe } from './campaignKind'
 import type { DataAdapter } from './DataAdapter'
 import { localToday } from './index'
 import type { Campaign, CampaignAccount, Video, VideoPost } from './schema'
@@ -206,7 +207,9 @@ export function buildBoard(
  *  by two pieces of arithmetic agreeing.
  *
  *  A campaign is on the tab when it has an account switched on - whatever its
- *  warm-up status - or when it has none at all, which says "add one". */
+ *  warm-up status - or when it has none at all, which says "add one". A
+ *  Trybe campaign never is: its videos go to the brand, with no account and
+ *  nothing to post. */
 export function boardsForToday(
   campaigns: readonly Campaign[],
   accounts: readonly CampaignAccount[],
@@ -215,6 +218,7 @@ export function boardsForToday(
   date: string = localToday(),
 ): PostingBoard[] {
   return campaigns
+    .filter((campaign) => !isTrybe(campaign))
     .map((campaign) => buildBoard(campaign, accounts, videos, posts, date))
     .filter((board) => {
       if (board.rows.length > 0) return true

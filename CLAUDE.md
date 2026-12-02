@@ -248,6 +248,15 @@ figures ("plus $2.00 CPM", "Not counted: ...") and counts in the totals only
 through his own month. Every money calculation reads the per-video rate
 through `baseRateCents`.
 
+**A campaign is media maxing or Trybe** (`campaigns.kind`, at his request:
+"if they are Trybe there are no accounts to add"). Media maxing is posted on
+his accounts, as every campaign was before. A Trybe campaign's videos go to
+the brand: the New campaign form asks no platforms or logins for it, and it
+is never told to add accounts, is not on POST and owes nothing under Going
+out (`src/data/campaignKind.ts`). He sets it - at creation, or with the
+"Trybe campaign" switch in a campaign's More - and a campaign with no
+accounts is never taken to be Trybe.
+
 **The Post screen is a grid, not a list of videos.** Rows are the campaign's
 accounts, columns are the deliverables owed today (`src/data/posting.ts`).
 Ticking a box records a `video_post`; ticking three platforms for the same

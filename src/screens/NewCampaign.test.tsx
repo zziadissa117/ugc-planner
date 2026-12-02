@@ -425,3 +425,32 @@ describe('how it pays', () => {
     expect(await saved()).toMatchObject({ pay_model: 'ad_spend', share_bps: null })
   })
 })
+
+describe('Trybe or media maxing', () => {
+  it('starts on media maxing, asking for platforms and accounts', () => {
+    renderForm()
+    expect(screen.getByRole('radio', { name: 'Media maxing' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('group', { name: 'Platforms' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Accounts' })).toBeInTheDocument()
+  })
+
+  it('asks for no platforms and no accounts for Trybe, and saves none', async () => {
+    const user = userEvent.setup()
+    renderForm()
+    await user.type(screen.getByLabelText('Campaign name'), 'Brand')
+    // Picked before he chose Trybe: not part of a Trybe campaign.
+    await user.click(screen.getByRole('button', { name: 'TikTok' }))
+    await user.type(screen.getByLabelText('TikTok handle'), '@me')
+
+    await user.click(screen.getByRole('radio', { name: 'Trybe' }))
+    expect(screen.queryByRole('group', { name: 'Platforms' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Accounts' })).toBeNull()
+    expect(screen.queryByText(/add your accounts now/i)).toBeNull()
+
+    await user.click(screen.getByRole('radio', { name: '1 a day' }))
+    await user.click(screen.getByRole('button', { name: 'Save campaign' }))
+    const campaign = await saved()
+    expect(campaign.kind).toBe('trybe')
+    expect(await adapter.listCampaignAccounts(campaign.id)).toEqual([])
+  })
+})

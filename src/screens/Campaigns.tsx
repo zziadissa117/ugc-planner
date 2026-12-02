@@ -6,6 +6,7 @@ import { CARD_CLASS, buttonClass } from '../components/styles'
 import { ScreenHeader, SectionLabel } from '../components/ui'
 import type { Campaign, CampaignAccount } from '../data'
 import { hasAccountsAdded } from '../data/accountsAdded'
+import { isTrybe } from '../data/campaignKind'
 import { recordingGroups } from '../data/campaignOrder'
 import { useData } from '../data/useData'
 import { useLoaded } from '../data/useLoaded'
@@ -169,8 +170,9 @@ function CampaignTile({
             ))}
           </p>
         )}
-        {/* Red: nobody can post from this campaign yet. */}
-        {hasAccountsAdded(accounts, campaign.id) ? null : (
+        {/* Red: nobody can post from this campaign yet. Never for Trybe,
+            which has no accounts by design. */}
+        {isTrybe(campaign) || hasAccountsAdded(accounts, campaign.id) ? null : (
           <p className="meta mt-3 font-semibold text-state-blocked">add your accounts</p>
         )}
       </div>

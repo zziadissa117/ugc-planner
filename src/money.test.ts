@@ -48,6 +48,7 @@ function campaign(overrides: Partial<Campaign> = {}): Campaign {
     archived_at: null,
     min_views: null,
     pay_model: 'base',
+    kind: 'media_maxing',
     cpm_cents: null,
     share_bps: null,
     payout_schedule: 'none',

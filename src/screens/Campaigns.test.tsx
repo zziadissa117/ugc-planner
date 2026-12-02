@@ -297,3 +297,13 @@ describe('the whole page', () => {
     expect(screen.queryByText('Finish all your posts')).toBeNull()
   })
 })
+
+describe('a Trybe campaign', () => {
+  it('is never told in red to add accounts - it has none by design', async () => {
+    await makeCampaign({ name: 'Brand', kind: 'trybe' })
+    await makeCampaign({ name: 'Empty' })
+    await renderCampaigns()
+    expect(within(await tile('Brand')).queryByText('add your accounts')).toBeNull()
+    expect(within(await tile('Empty')).getByText('add your accounts')).toBeInTheDocument()
+  })
+})

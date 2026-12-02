@@ -17,6 +17,7 @@
 //     campaign for owes nothing the planner knows of, so it has no "of Y".
 
 import type { PostizPostView } from '../sync/postizPosts'
+import { isTrybe } from './campaignKind'
 import { campaignsInOrder } from './ideate'
 import { homeKey, homeOfPost, type PostHome } from './postHome'
 import type { Campaign, CampaignAccount } from './schema'
@@ -171,7 +172,9 @@ export function goingOutRows(input: GoingOutInput): GoingOutRow[] {
   }
 
   const planner = campaignsInOrder(input.campaigns, input.accounts).flatMap((campaign) => {
-    const owes = input.span === 'today' ? campaign.daily_post_quota : campaign.posts_per_week
+    // A Trybe campaign's videos go to the brand, not out on an account: it
+    // owes nothing here, and would read "0 of 7" for ever.
+    const owes = isTrybe(campaign) ? 0 : input.span === 'today' ? campaign.daily_post_quota : campaign.posts_per_week
     const videos = byHome.get(campaign.id)?.videos ?? []
     if (!(owes > 0) && videos.length === 0) return []
     return [rowOf(campaign.id, 'campaign', campaign.name, owes > 0 ? owes : null, videos)]

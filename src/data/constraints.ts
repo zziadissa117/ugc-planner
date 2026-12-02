@@ -17,6 +17,7 @@
 import {
   APPROVAL_MODE_VALUES,
   BATCH_STAGE_VALUES,
+  CAMPAIGN_KIND_VALUES,
   CURRENCY_CODE_VALUES,
   DOCUMENT_KIND_VALUES,
   EARNINGS_SOURCE_VALUES,
@@ -211,6 +212,8 @@ export function assertCampaign(row: Campaign): void {
   // Absent on a row pulled before migration 0030 (read as 'base', and left
   // out of the push, so the server keeps its own) - never null.
   if (row.pay_model !== undefined) isEnum(t, 'pay_model', row.pay_model, PAY_MODEL_VALUES, false)
+  // The same for kind (migration 0031): absent reads as media maxing.
+  if (row.kind !== undefined) isEnum(t, 'kind', row.kind, CAMPAIGN_KIND_VALUES, false)
   integer(t, 'cpm_cents', row.cpm_cents, { min: 0, nullable: true })
   integer(t, 'share_bps', row.share_bps, { min: 0, nullable: true })
   if (typeof row.share_bps === 'number' && row.share_bps > 10_000) {

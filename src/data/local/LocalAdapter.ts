@@ -271,6 +271,7 @@ export class LocalAdapter implements DataAdapter {
       monthly_pay_override_cents: campaign.monthly_pay_override_cents ?? null,
       pays_per_platform: campaign.pays_per_platform ?? false,
       pay_model: campaign.pay_model ?? 'base',
+      kind: campaign.kind ?? 'media_maxing',
       cpm_cents: campaign.cpm_cents ?? null,
       share_bps: campaign.share_bps ?? null,
       needs_submission: campaign.needs_submission ?? false,

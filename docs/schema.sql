@@ -78,6 +78,10 @@ create type batch_stage as enum ('planned', 'filmed', 'edited');
 -- fixed amount per video plus per 1,000 views.
 create type pay_model as enum ('base', 'cpm', 'ad_spend', 'gmv', 'base_cpm');
 
+-- What kind of campaign it is (campaigns.kind): media maxing, posted on his
+-- own accounts, or Trybe, videos sent to the brand with no account at all.
+create type campaign_kind as enum ('media_maxing', 'trybe');
+
 -- ---------------------------------------------------------------------------
 -- Campaigns
 -- ---------------------------------------------------------------------------
@@ -184,6 +188,14 @@ create table campaigns (
   -- (monthly_pay_override_cents). The amounts not in use for the kind chosen
   -- are kept, so switching back brings them back, and are never read.
   pay_model pay_model not null default 'base',
+
+  -- "Some brands are Trybe, some are media maxing. If they are Trybe there
+  -- are no accounts to add." A Trybe campaign's videos go to the brand, so it
+  -- has no accounts, nothing on POST and nothing going out - and is never
+  -- told to add accounts. Every campaign before this column posted on his
+  -- accounts, so all of them are 'media_maxing'. Set by him, never inferred
+  -- from a campaign having no accounts.
+  kind campaign_kind not null default 'media_maxing',
   -- What 1,000 views pay, in cents. Null: not saved yet.
   cpm_cents integer default null check (cpm_cents is null or cpm_cents >= 0),
   -- The percentage of ad spend or GMV, in hundredths of a percent (1000 is

@@ -30,6 +30,7 @@ import type {
 } from '../data'
 import { PAYOUT_SCHEDULE_VALUES, localToday } from '../data'
 import { centsToDollarsInput, parseCount, parseDollarsToCents, saveFieldValue } from '../data/campaignFields'
+import { isTrybe } from '../data/campaignKind'
 import { deliverableCents, paysPerPlatform } from '../data/earnings'
 import {
   bpsToPercentInput,
@@ -242,22 +243,28 @@ export function Campaign() {
             invalid="Enter a number of views, like 1000 or 1k - or leave it empty for none."
             onSave={(views) => saveColumn({ min_views: views })}
           />
-          <div className={`${CARD_CLASS} flex min-w-0 flex-col gap-2 px-4 py-3`}>
-            <span className="label text-state-later">Platforms</span>
-            {live.length === 0 ? (
-              <span className="text-base text-state-later">none yet</span>
-            ) : (
-              <span role="img" aria-label={live.map((a) => a.platform).join(', ')} className="flex flex-wrap gap-2.5 text-text">
-                {live.map((a) => (
-                  <PlatformGlyph key={a.id} platform={a.platform} className="h-6 w-6" />
-                ))}
-              </span>
-            )}
-          </div>
+          {/* Trybe: sent to the brand, no platforms. */}
+          {isTrybe(campaign) ? null : (
+            <div className={`${CARD_CLASS} flex min-w-0 flex-col gap-2 px-4 py-3`}>
+              <span className="label text-state-later">Platforms</span>
+              {live.length === 0 ? (
+                <span className="text-base text-state-later">none yet</span>
+              ) : (
+                <span role="img" aria-label={live.map((a) => a.platform).join(', ')} className="flex flex-wrap gap-2.5 text-text">
+                  {live.map((a) => (
+                    <PlatformGlyph key={a.id} platform={a.platform} className="h-6 w-6" />
+                  ))}
+                </span>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
-      <AccountsEditor data={data} campaignId={campaign.id} onChanged={() => void refresh()} />
+      {/* A Trybe campaign has no accounts, so nothing asks for them. */}
+      {isTrybe(campaign) ? null : (
+        <AccountsEditor data={data} campaignId={campaign.id} onChanged={() => void refresh()} />
+      )}
 
       <CampaignIdeas
         campaign={campaign}
@@ -295,6 +302,17 @@ export function Campaign() {
               await data.unmarkPayoutPaid(campaign.id, dueDate)
               await refresh()
             }}
+          />
+
+          <SwitchRow
+            on={isTrybe(campaign)}
+            label="Trybe campaign"
+            detail={
+              isTrybe(campaign)
+                ? 'Videos go to the brand: no accounts, not on Post'
+                : 'Posted on your accounts (media maxing)'
+            }
+            onToggle={(on) => saveColumn({ kind: on ? 'trybe' : 'media_maxing' })}
           />
 
           <SwitchRow

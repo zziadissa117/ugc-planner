@@ -205,6 +205,15 @@ export const PAY_MODEL_VALUES = [
   'base_cpm',
 ] as const satisfies readonly PayModel[]
 
+export type CampaignKind =
+  | 'media_maxing'
+  | 'trybe'
+
+export const CAMPAIGN_KIND_VALUES = [
+  'media_maxing',
+  'trybe',
+] as const satisfies readonly CampaignKind[]
+
 // --- Row types -----------------------------------------------------------
 
 /** Mirrors `campaigns`. */
@@ -227,6 +236,7 @@ export interface Campaign {
   archived_at: string | null
   min_views: number | null
   pay_model: PayModel
+  kind: CampaignKind
   cpm_cents: number | null
   share_bps: number | null
   posts_per_week: number
@@ -240,8 +250,8 @@ export interface Campaign {
 
 /** `campaigns` as supplied by a caller: user_id comes from the session, and
  *  columns the database defaults are optional. */
-export type NewCampaign = Omit<Campaign, 'user_id' | 'id' | 'is_active' | 'approval_mode' | 'daily_post_quota' | 'monthly_pay_override_cents' | 'pays_per_platform' | 'needs_submission' | 'post_position' | 'cutter_campaign_id' | 'archived_at' | 'min_views' | 'pay_model' | 'cpm_cents' | 'share_bps' | 'posts_per_week' | 'payout_schedule' | 'payout_date' | 'opening_post_count' | 'brief_is_incomplete' | 'created_at' | 'updated_at'> &
-  Partial<Pick<Campaign, 'id' | 'is_active' | 'approval_mode' | 'daily_post_quota' | 'monthly_pay_override_cents' | 'pays_per_platform' | 'needs_submission' | 'post_position' | 'cutter_campaign_id' | 'archived_at' | 'min_views' | 'pay_model' | 'cpm_cents' | 'share_bps' | 'posts_per_week' | 'payout_schedule' | 'payout_date' | 'opening_post_count' | 'brief_is_incomplete' | 'created_at' | 'updated_at'>>
+export type NewCampaign = Omit<Campaign, 'user_id' | 'id' | 'is_active' | 'approval_mode' | 'daily_post_quota' | 'monthly_pay_override_cents' | 'pays_per_platform' | 'needs_submission' | 'post_position' | 'cutter_campaign_id' | 'archived_at' | 'min_views' | 'pay_model' | 'kind' | 'cpm_cents' | 'share_bps' | 'posts_per_week' | 'payout_schedule' | 'payout_date' | 'opening_post_count' | 'brief_is_incomplete' | 'created_at' | 'updated_at'> &
+  Partial<Pick<Campaign, 'id' | 'is_active' | 'approval_mode' | 'daily_post_quota' | 'monthly_pay_override_cents' | 'pays_per_platform' | 'needs_submission' | 'post_position' | 'cutter_campaign_id' | 'archived_at' | 'min_views' | 'pay_model' | 'kind' | 'cpm_cents' | 'share_bps' | 'posts_per_week' | 'payout_schedule' | 'payout_date' | 'opening_post_count' | 'brief_is_incomplete' | 'created_at' | 'updated_at'>>
 
 /** Mirrors `campaign_accounts`. */
 export interface CampaignAccount {
@@ -940,6 +950,7 @@ export const SQL_COLUMNS: Readonly<Record<TableName, readonly { name: string; nu
     { name: 'archived_at', nullable: true, sqlDefault: "null" },
     { name: 'min_views', nullable: true, sqlDefault: "null" },
     { name: 'pay_model', nullable: false, sqlDefault: "'base'" },
+    { name: 'kind', nullable: false, sqlDefault: "'media_maxing'" },
     { name: 'cpm_cents', nullable: true, sqlDefault: "null" },
     { name: 'share_bps', nullable: true, sqlDefault: "null" },
     { name: 'posts_per_week', nullable: false, sqlDefault: "0" },

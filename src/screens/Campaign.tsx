@@ -1,8 +1,7 @@
 // A campaign, on one clean page.
 //
-// What it pays, its terms (how it pays - Base, CPM, % of ad spend, % of GMV
-// or Base + CPM - and the amounts for that, videos a day, minimum views, the
-// platforms), the accounts with their logins - with the red warning while
+// What it pays, its terms (the amounts for how it pays - picked once, when
+// the campaign is created - videos a day, minimum views, the platforms), the accounts with their logins - with the red warning while
 // there are none - the product & hook ideas and the hooks written from them,
 // and archiving it.
 //
@@ -13,12 +12,11 @@
 // payout dates, whether videos have to be submitted - is in one "More" fold,
 // with his notes.
 
-import { useCallback, useEffect, useId, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { AccountsEditor } from '../components/AccountsEditor'
 import { CampaignIdeas } from '../components/CampaignIdeas'
-import { PayModelPicker } from '../components/PayModelPicker'
 import { PostizChannels } from '../components/PostizChannels'
 import { PlatformGlyph } from '../components/icons'
 import { Button, Disclosure, ScreenHeader, SectionLabel } from '../components/ui'
@@ -182,7 +180,6 @@ export function Campaign() {
 
       <div className="flex flex-col gap-3">
         <SectionLabel>Terms</SectionLabel>
-        <PayModelQuestion campaign={campaign} onChange={(pay_model) => saveColumn({ pay_model })} />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {hasBasePay(campaign) ? (
             <InlineEdit
@@ -512,32 +509,6 @@ function InlineEdit({
         <span className="numeric break-words text-xl font-semibold leading-tight text-text">{display}</span>
       )}
     </button>
-  )
-}
-
-/** "How do you get paid?" over the terms: one tap saves it, and the boxes
- *  under it change to the amounts that kind of pay uses. */
-function PayModelQuestion({
-  campaign,
-  onChange,
-}: {
-  campaign: CampaignRow
-  onChange: (next: CampaignRow['pay_model']) => Promise<void>
-}) {
-  const id = useId()
-  return (
-    <div className="flex flex-col gap-2">
-      <p id={id} className="text-base font-semibold text-text">
-        How do you get paid?
-      </p>
-      <PayModelPicker
-        value={payModelOf(campaign)}
-        onChange={(next) => {
-          if (next !== payModelOf(campaign)) void onChange(next)
-        }}
-        labelledBy={id}
-      />
-    </div>
   )
 }
 

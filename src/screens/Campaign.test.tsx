@@ -662,22 +662,30 @@ describe('pay per month', () => {
 })
 
 describe('how it pays', () => {
-  it('switches the kind with one tap and asks for the amounts that kind uses', async () => {
+  it('is asked only when the campaign is created, and shows the amounts for the kind picked', async () => {
     const user = userEvent.setup()
-    await renderCampaign()
-    expect(screen.getByRole('radio', { name: 'Base' })).toHaveAttribute('aria-checked', 'true')
+    const campaign = await bareCampaign()
+    await adapter.updateCampaign(campaign.id, { pay_model: 'base_cpm' })
+    await renderCampaign(campaign.id, 'Vertus')
 
-    await user.click(screen.getByRole('radio', { name: 'Base + CPM' }))
-    await waitFor(async () => expect((await adapter.getCampaign(INFLOW_CAMPAIGN_ID))?.pay_model).toBe('base_cpm'))
-    expect(await screen.findByRole('button', { name: 'CPM · 1,000 views' })).toHaveTextContent('not saved yet')
-    expect(screen.getByRole('button', { name: 'Pay per video' })).toHaveTextContent('$35.00')
+    expect(screen.queryByRole('radiogroup', { name: 'How do you get paid?' })).toBeNull()
+    expect(screen.queryByRole('radio', { name: 'CPM' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Pay per video' })).toHaveTextContent('$10.00')
+    expect(screen.getByRole('button', { name: 'CPM · 1,000 views' })).toHaveTextContent('not saved yet')
 
     await user.click(screen.getByRole('button', { name: 'CPM · 1,000 views' }))
     await user.keyboard('2')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(async () => expect((await adapter.getCampaign(INFLOW_CAMPAIGN_ID))?.cpm_cents).toBe(200))
+    await waitFor(async () => expect((await adapter.getCampaign(campaign.id))?.cpm_cents).toBe(200))
     // The fixed part is the figure; the views are said beside it.
     await waitFor(() => expect(screen.getByText('Pays').parentElement!).toHaveTextContent('plus $2.00 CPM'))
+  })
+
+  it('shows a Base campaign exactly as before', async () => {
+    await renderCampaign()
+    expect(screen.queryByRole('radiogroup', { name: 'How do you get paid?' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'CPM · 1,000 views' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Pay per video' })).toHaveTextContent('$35.00')
   })
 
   it('leads a share of GMV with the percentage and what it depends on, never a guessed figure', async () => {

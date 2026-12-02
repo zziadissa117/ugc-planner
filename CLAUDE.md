@@ -236,9 +236,12 @@ deliverable goes, never *how many* there are.
 **How a campaign pays is one of five kinds** (`campaigns.pay_model`, at his
 request): Base (`pay_per_video_cents` for every video - every campaign before
 this), CPM (`cpm_cents` per 1,000 views), % of ad spend or % of GMV
-(`share_bps`, hundredths of a percent), and Base + CPM. Each has a little
-"i" saying what it means (`PayModelPicker.tsx`, words in
-`src/data/payModel.ts`). Only the fixed part is ever money the app works out:
+(`share_bps`, hundredths of a percent), and Base + CPM. It is picked only
+when a campaign is created ("just add it in the campaign creation... not
+everywhere"): the New campaign form asks it, each kind with a little "i"
+saying what it means (`PayModelPicker.tsx`, words in
+`src/data/payModel.ts`); the campaign page has no picker and shows only the
+amount boxes for the kind picked. Only the fixed part is ever money the app works out:
 a tick on a CPM or share deal earns nothing in `earnings_events`, and what
 views, ad spend or sales come to is never guessed - it is said beside the
 figures ("plus $2.00 CPM", "Not counted: ...") and counts in the totals only

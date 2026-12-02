@@ -12,6 +12,7 @@
 // tomorrow - the properties the old "recompute it from the posts" figure could
 // not have.
 
+import { baseRateCents, hasBasePay } from './payModel'
 import type { Campaign, CampaignAccount, EarningsEvent } from './schema'
 import { canPostFrom } from './warmup'
 
@@ -21,8 +22,11 @@ export const EARNINGS_HISTORY_START = '2026-10-01'
 
 /** What one post on this account pays on its own terms: the account's own
  *  rate where it has one, otherwise the campaign's. Null when neither is saved
- *  - unpriced, which is not the same as free. */
+ *  - unpriced, which is not the same as free - and for a deal with no fixed
+ *  pay per video (CPM, a share of ad spend or GMV), where a post earns nothing
+ *  the app can know when it is ticked. */
 export function payForAccount(campaign: Campaign, account: CampaignAccount): number | null {
+  if (!hasBasePay(campaign)) return null
   return account.pay_per_post_cents ?? campaign.pay_per_video_cents
 }
 
@@ -33,6 +37,8 @@ export function payForAccount(campaign: Campaign, account: CampaignAccount): num
  *  unambiguous, and requiring a second switch beside it would be the setting
  *  contradicting the number. Never inferred from the account list itself. */
 export function paysPerPlatform(campaign: Campaign, accounts: readonly CampaignAccount[]): boolean {
+  // No fixed pay per video, nothing to pay per platform.
+  if (!hasBasePay(campaign)) return false
   if (campaign.pays_per_platform) return true
   return accounts.some(
     (a) => a.campaign_id === campaign.id && a.is_active && a.pay_per_post_cents != null,
@@ -69,7 +75,7 @@ export function tickAmountCents(
 
   if (paysPerPlatform(campaign, accounts)) return payForAccount(campaign, account)
 
-  const rate = campaign.pay_per_video_cents
+  const rate = baseRateCents(campaign)
   if (rate === null) return null
   const total = sharingAccounts(campaign, accounts)
   const cumulative = (n: number) => Math.round((rate * Math.min(n, total)) / total)
@@ -78,13 +84,14 @@ export function tickAmountCents(
 
 /** What one deliverable is worth across every platform it goes to, or null
  *  when no figure exists. Separate platform pay sums each paying account's
- *  rate; otherwise it is the campaign rate once. The money screens multiply
- *  this by posts per week. */
+ *  rate; otherwise it is the campaign rate once. Only the fixed part: what a
+ *  video makes on views, ad spend or sales is not known, and is not here. The
+ *  money screens multiply this by posts per week. */
 export function deliverableCents(
   campaign: Campaign,
   accounts: readonly CampaignAccount[],
 ): number | null {
-  if (!paysPerPlatform(campaign, accounts)) return campaign.pay_per_video_cents
+  if (!paysPerPlatform(campaign, accounts)) return baseRateCents(campaign)
 
   const paying = accounts.filter(
     (a) => a.campaign_id === campaign.id && a.is_active && !a.bonus_only && canPostFrom(a),

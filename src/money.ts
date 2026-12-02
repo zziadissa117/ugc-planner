@@ -29,6 +29,7 @@
 import type { Campaign, CampaignAccount } from './data'
 import { canPostFrom } from './data'
 import { deliverableCents, paysPerPlatform } from './data/earnings'
+import { baseRateCents, formatBps, hasBasePay, hasCpm, isShare, paysOnResults, shareOf } from './data/payModel'
 
 /** Days used for the week and month figures. Fixed rather than calendar-aware
  *  on purpose: this is what the work pays at his current quota, not a ledger
@@ -142,8 +143,8 @@ export function byBestPay<T extends Campaign>(
     if (pa === null && pb !== null) return 1
     if (pb === null && pa !== null) return -1
     if (pa !== null && pb !== null && pa !== pb) return pb - pa
-    const ra = a.pay_per_video_cents ?? -1
-    const rb = b.pay_per_video_cents ?? -1
+    const ra = baseRateCents(a) ?? -1
+    const rb = baseRateCents(b) ?? -1
     return rb - ra || a.name.localeCompare(b.name)
   })
 }
@@ -226,12 +227,43 @@ export function totalEarnings(
   )
 }
 
-/** Campaigns with no figure at all - no rate, and no month he has corrected. */
+/** Campaigns with no figure because the pay per video was never typed - no
+ *  rate, and no month he has corrected. */
 export function campaignsWithoutRate(
   campaigns: readonly Campaign[],
   accounts: readonly CampaignAccount[] = [],
 ): Campaign[] {
-  return campaigns.filter((campaign) => monthlyPayCents(campaign, accounts) === null)
+  return campaigns.filter((campaign) => hasBasePay(campaign) && monthlyPayCents(campaign, accounts) === null)
+}
+
+/** Campaigns where some of the pay depends on views, ad spend or sales and
+ *  he has not given a month for them: that part is in no total, because it is
+ *  not known - a CPM campaign is not a campaign paying nothing. Base + CPM
+ *  is here too, with its fixed part already counted. */
+export function campaignsPaidOnResults(campaigns: readonly Campaign[]): Campaign[] {
+  return campaigns.filter((campaign) => paysOnResults(campaign) && !hasMonthlyOverride(campaign))
+}
+
+/** The part of a deal that depends on views, ad spend or sales, in a few
+ *  words - "$2.00 CPM", "10% of GMV" - or just its kind ("CPM", "% of GMV")
+ *  while the amount is not saved yet. Null for Base, which has no such part. */
+export function resultsTerms(campaign: Campaign): string | null {
+  if (hasCpm(campaign)) return campaign.cpm_cents == null ? 'CPM' : `${formatCents(campaign.cpm_cents)} CPM`
+  if (isShare(campaign)) {
+    const of = `of ${shareOf(campaign)}`
+    return campaign.share_bps == null ? `% ${of}` : `${formatBps(campaign.share_bps)} ${of}`
+  }
+  return null
+}
+
+/** The whole deal in a few words - "$35.00 a post", "$35.00 a post + $2.00
+ *  CPM", "10% of GMV" - or null when nothing about its pay is saved yet. */
+export function payTerms(campaign: Campaign): string | null {
+  const rate = baseRateCents(campaign)
+  const base = rate === null ? null : `${formatCents(rate)} a post`
+  const results = resultsTerms(campaign)
+  if (base === null && !paysOnResults(campaign)) return null
+  return [base, results].filter((part): part is string => part !== null).join(' + ')
 }
 
 /** A fixed approximation, not a live rate - the app is local-first and works

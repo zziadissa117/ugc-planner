@@ -175,6 +175,18 @@ export function CheckIcon(props: IconProps) {
   )
 }
 
+/** An "i" in a circle: what something means, on a hover or a tap. The dot is
+ *  a short stroke so it reads as a dot at 18px. */
+export function InfoIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 11v5" />
+      <path d="M12 7.75v.01" strokeWidth={2.25} />
+    </Icon>
+  )
+}
+
 export function CloseIcon(props: IconProps) {
   return (
     <Icon {...props}>

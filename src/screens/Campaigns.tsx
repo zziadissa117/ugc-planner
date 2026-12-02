@@ -13,8 +13,11 @@ import { formatViews } from '../data/views'
 import {
   byBestPay,
   campaignEarnings,
+  campaignsPaidOnResults,
   campaignsWithoutRate,
   formatCents,
+  hasMonthlyOverride,
+  resultsTerms,
   totalEarnings,
 } from '../money'
 
@@ -139,6 +142,9 @@ function CampaignTile({
   accounts: readonly CampaignAccount[]
 }) {
   const earnings = campaignEarnings(campaign, accounts)
+  // What depends on views, ad spend or sales - "$2.00 CPM", "10% of GMV" -
+  // said as the deal, never turned into a guessed figure.
+  const results = hasMonthlyOverride(campaign) ? null : resultsTerms(campaign)
   const platforms = accounts
     .filter((a) => a.campaign_id === campaign.id && a.is_active)
     .map((a) => ({ id: a.id, platform: a.platform }))
@@ -171,13 +177,18 @@ function CampaignTile({
 
       <div className="mt-auto flex flex-col gap-3">
         <div>
-          <p className="label text-state-later">per day</p>
-          {earnings === null ? (
-            <p className="mt-1 text-base text-state-later">not saved yet</p>
+          <p className="label text-state-later">{earnings === null && results ? 'pays' : 'per day'}</p>
+          {earnings !== null ? (
+            <>
+              <p className="numeric mt-1 text-[1.625rem] font-semibold leading-none text-text md:text-[1.875rem]">
+                {formatCents(earnings.dayCents)}
+              </p>
+              {results ? <p className="numeric meta mt-1.5 text-text-dim">+ {results}</p> : null}
+            </>
+          ) : results ? (
+            <p className="numeric mt-1 text-lg font-semibold leading-tight text-text">{results}</p>
           ) : (
-            <p className="numeric mt-1 text-[1.625rem] font-semibold leading-none text-text md:text-[1.875rem]">
-              {formatCents(earnings.dayCents)}
-            </p>
+            <p className="mt-1 text-base text-state-later">not saved yet</p>
           )}
         </div>
         {campaign.min_views == null ? null : (
@@ -208,6 +219,7 @@ function MoneySummary({
 }) {
   const totals = totalEarnings(campaigns, accounts)
   const unrated = campaignsWithoutRate(campaigns, accounts)
+  const onResults = campaignsPaidOnResults(campaigns)
 
   return (
     <div className="flex flex-col gap-3">
@@ -220,6 +232,13 @@ function MoneySummary({
         <p className="meta text-state-later">
           {unrated.length === 1 ? `${unrated[0].name} has` : `${unrated.length} campaigns have`} no pay per video
           saved, so {unrated.length === 1 ? "it isn't" : "they aren't"} counted.
+        </p>
+      ) : null}
+      {onResults.length > 0 ? (
+        <p className="meta text-state-later">
+          {onResults.length === 1
+            ? `Not counted: what ${onResults[0].name} makes on views, ad spend or sales. Set its month on its page to count it.`
+            : `Not counted: what ${onResults.length} campaigns make on views, ad spend or sales. Set a month on a campaign's page to count it.`}
         </p>
       ) : null}
       <Link

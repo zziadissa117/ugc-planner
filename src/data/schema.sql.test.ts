@@ -29,6 +29,7 @@ import MIGRATION_0025 from '../../docs/migrations/0025_coach_notes.sql?raw'
 import MIGRATION_0027 from '../../docs/migrations/0027_batches.sql?raw'
 import MIGRATION_0028 from '../../docs/migrations/0028_bottlenecks.sql?raw'
 import MIGRATION_0029 from '../../docs/migrations/0029_warmup_marks.sql?raw'
+import MIGRATION_0030 from '../../docs/migrations/0030_pay_models.sql?raw'
 import SCHEMA_BEFORE_0016 from '../../docs/migrations/fixtures/schema.before-0016.sql?raw'
 
 /** The pieces Supabase supplies that plain Postgres does not. */
@@ -116,6 +117,7 @@ describe('docs/schema.sql', () => {
       'earnings_source',
       'field_source',
       'hook_source',
+      'pay_model',
       'payout_schedule',
       'plan_block_kind',
       'session_type',
@@ -816,6 +818,57 @@ describe('docs/migrations/0029_warmup_marks.sql', () => {
   }, 120_000)
 })
 
+describe('docs/migrations/0030_pay_models.sql', () => {
+  it('makes every campaign already there Base, with nothing else saved, and can be run twice', async () => {
+    const old = new PGlite()
+    try {
+      await old.exec(SUPABASE_STUB)
+      await old.exec(`insert into auth.users (id) values ('${USER}')`)
+      await old.exec(SCHEMA_BEFORE_0016)
+      for (const migration of [
+        MIGRATION_0016,
+        MIGRATION_0017,
+        MIGRATION_0018,
+        MIGRATION_0019,
+        MIGRATION_0022,
+        MIGRATION_0023,
+        MIGRATION_0024,
+        MIGRATION_0025,
+        MIGRATION_0027,
+        MIGRATION_0028,
+        MIGRATION_0029,
+      ]) {
+        await old.exec(migration)
+      }
+      await old.exec(`insert into campaigns (user_id, name, pay_per_video_cents) values ('${USER}', 'Before', 3500)`)
+      await old.exec(MIGRATION_0030)
+      await old.exec(MIGRATION_0030)
+
+      const rows = await old.query<{ pay_model: string; cpm_cents: number | null; share_bps: number | null }>(
+        `select pay_model, cpm_cents, share_bps from campaigns where name = 'Before'`,
+      )
+      expect(rows.rows).toEqual([{ pay_model: 'base', cpm_cents: null, share_bps: null }])
+      await old.exec(`update campaigns set pay_model = 'gmv', share_bps = 1250 where name = 'Before'`)
+      await expect(old.exec(`update campaigns set share_bps = 10001 where name = 'Before'`)).rejects.toThrow()
+      await expect(old.exec(`update campaigns set cpm_cents = -1 where name = 'Before'`)).rejects.toThrow()
+      await expect(old.exec(`update campaigns set pay_model = 'retainer' where name = 'Before'`)).rejects.toThrow()
+    } finally {
+      await old.close()
+    }
+  }, 120_000)
+
+  it('runs on a schema that already has it', async () => {
+    const full = new PGlite()
+    try {
+      await full.exec(SUPABASE_STUB)
+      await full.exec(SCHEMA)
+      await full.exec(MIGRATION_0030)
+    } finally {
+      await full.close()
+    }
+  }, 120_000)
+})
+
 /** auth.uid() the way Supabase defines it - the `sub` claim PostgREST sets on
  *  each request - so a test can act as one user and then another. Plus the
  *  grants Supabase gives `authenticated` on every table, so a refusal below is
@@ -1099,6 +1152,8 @@ describe('docs/migrations/0016_weekly_pay_payouts_earnings.sql', () => {
       await migrated.exec(MIGRATION_0028)
       await migrated.exec(MIGRATION_0029)
       await migrated.exec(MIGRATION_0029)
+      await migrated.exec(MIGRATION_0030)
+      await migrated.exec(MIGRATION_0030)
       // If the migration and schema.sql ever describe different tables, a
       // fresh project and an upgraded one would not be the same project.
       expect((await columns(migrated)).rows).toEqual((await columns(db)).rows)

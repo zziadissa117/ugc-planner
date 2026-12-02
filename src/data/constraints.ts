@@ -22,6 +22,7 @@ import {
   EARNINGS_SOURCE_VALUES,
   FIELD_SOURCE_VALUES,
   PAYOUT_SCHEDULE_VALUES,
+  PAY_MODEL_VALUES,
   PLAN_BLOCK_KIND_VALUES,
   SESSION_TYPE_VALUES,
   SETUP_TYPE_VALUES,
@@ -207,6 +208,14 @@ export function assertCampaign(row: Campaign): void {
   boolean(t, 'brief_is_incomplete', row.brief_is_incomplete)
   timestamp(t, 'archived_at', row.archived_at, { nullable: true })
   integer(t, 'min_views', row.min_views, { exclusiveMin: 0, nullable: true })
+  // Absent on a row pulled before migration 0030 (read as 'base', and left
+  // out of the push, so the server keeps its own) - never null.
+  if (row.pay_model !== undefined) isEnum(t, 'pay_model', row.pay_model, PAY_MODEL_VALUES, false)
+  integer(t, 'cpm_cents', row.cpm_cents, { min: 0, nullable: true })
+  integer(t, 'share_bps', row.share_bps, { min: 0, nullable: true })
+  if (typeof row.share_bps === 'number' && row.share_bps > 10_000) {
+    fail(t, 'share_bps_check', `share_bps must be <= 10000, got ${row.share_bps}`)
+  }
   timestamp(t, 'created_at', row.created_at, { nullable: false })
   timestamp(t, 'updated_at', row.updated_at, { nullable: false })
 }

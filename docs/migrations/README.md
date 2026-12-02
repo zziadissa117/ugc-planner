@@ -76,6 +76,11 @@ table and its seven columns, RLS on, the owner policy, the index, and the REST
 API answering 200). It shipped before the SQL, covered by
 `MAY_BE_MISSING_ON_SERVER`, and can come out of that set with the next change
 that ships.
+0030 (`pay_models`: campaigns.pay_model, cpm_cents, share_bps - Base, CPM, %
+of ad spend, % of GMV, Base + CPM) is written. It must be applied BEFORE the
+build that writes these columns ships: unlike a new table, a new column on
+`campaigns` has no `MAY_BE_MISSING_ON_SERVER` cover, and a campaign pushed
+with a column the server lacks is refused.
 0024, 0025 and 0026 are live (checked 2026-11-30: trybe_videos, coach_notes
 and postiz_posts answer), whatever the lines below say.
 0026 (`postiz_posts`: postiz_posts, postiz_state - what the planner read from each

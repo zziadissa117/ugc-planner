@@ -660,3 +660,43 @@ describe('pay per month', () => {
     expect(screen.getByText(/Enter an amount/)).toBeInTheDocument()
   })
 })
+
+describe('how it pays', () => {
+  it('switches the kind with one tap and asks for the amounts that kind uses', async () => {
+    const user = userEvent.setup()
+    await renderCampaign()
+    expect(screen.getByRole('radio', { name: 'Base' })).toHaveAttribute('aria-checked', 'true')
+
+    await user.click(screen.getByRole('radio', { name: 'Base + CPM' }))
+    await waitFor(async () => expect((await adapter.getCampaign(INFLOW_CAMPAIGN_ID))?.pay_model).toBe('base_cpm'))
+    expect(await screen.findByRole('button', { name: 'CPM · 1,000 views' })).toHaveTextContent('not saved yet')
+    expect(screen.getByRole('button', { name: 'Pay per video' })).toHaveTextContent('$35.00')
+
+    await user.click(screen.getByRole('button', { name: 'CPM · 1,000 views' }))
+    await user.keyboard('2')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(async () => expect((await adapter.getCampaign(INFLOW_CAMPAIGN_ID))?.cpm_cents).toBe(200))
+    // The fixed part is the figure; the views are said beside it.
+    await waitFor(() => expect(screen.getByText('Pays').parentElement!).toHaveTextContent('plus $2.00 CPM'))
+  })
+
+  it('leads a share of GMV with the percentage and what it depends on, never a guessed figure', async () => {
+    const user = userEvent.setup()
+    const campaign = await bareCampaign()
+    await adapter.updateCampaign(campaign.id, { pay_model: 'gmv', share_bps: 1000 })
+    await renderCampaign(campaign.id, 'Vertus')
+
+    const pays = screen.getByText('Pays').parentElement!
+    expect(pays).toHaveTextContent('10%of GMV')
+    expect(pays).toHaveTextContent('Depends on the sales your videos make')
+    expect(pays).not.toHaveTextContent('a day')
+    expect(screen.queryByRole('button', { name: 'Pay per video' })).toBeNull()
+    expect(screen.getByRole('button', { name: '% of GMV' })).toHaveTextContent('10%')
+
+    // Changing the percentage.
+    await user.click(screen.getByRole('button', { name: '% of GMV' }))
+    await user.keyboard('7.5')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(async () => expect((await adapter.getCampaign(campaign.id))?.share_bps).toBe(750))
+  })
+})

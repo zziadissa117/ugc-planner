@@ -1,7 +1,8 @@
 // A new campaign, typed in on one page.
 //
-// No brief or contract upload any more: he types the deal in. The name, the
-// pay per video, how many videos, whether they have to be high quality (a
+// No brief or contract upload any more: he types the deal in. The name, how
+// it pays (Base, CPM, % of ad spend, % of GMV or Base + CPM, and the amounts
+// for the one picked), how many videos, whether they have to be high quality (a
 // minimum number of views), where they go, and the login for each account -
 // asked for right here, under a red warning, because a campaign nobody can
 // log into is the one that gets left until it is too late.
@@ -19,12 +20,15 @@ import { useId, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { AccountsWarning } from '../components/AccountsEditor'
+import { PayModelPicker } from '../components/PayModelPicker'
 import { KNOWN_PLATFORMS } from '../components/platforms'
 import { ChoiceCard } from '../components/roadmap'
 import { CARD_CLASS, INPUT_CLASS, buttonClass } from '../components/styles'
 import { Button, ScreenHeader, SectionLabel } from '../components/ui'
 import { parseCount, parseDollarsToCents, saveFieldValue } from '../data/campaignFields'
 import { plainError } from '../data/errorText'
+import { hasBasePay, hasCpm, isShare, parsePercentToBps, shareOf } from '../data/payModel'
+import type { PayModel } from '../data/schema'
 import { useData } from '../data/useData'
 import { parseViews } from '../data/views'
 import { GENERATION_BRIEF_KEY } from '../hooks/generateHooks'
@@ -53,7 +57,10 @@ export function NewCampaign() {
   const navigate = useNavigate()
 
   const [name, setName] = useState('')
+  const [payModel, setPayModel] = useState<PayModel>('base')
   const [rate, setRate] = useState('')
+  const [cpm, setCpm] = useState('')
+  const [share, setShare] = useState('')
   const [volume, setVolume] = useState<Volume | null>(null)
   const [perDay, setPerDay] = useState('')
   const [highQuality, setHighQuality] = useState<boolean | null>(null)
@@ -63,8 +70,18 @@ export function NewCampaign() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const cents = rate.trim() === '' ? null : parseDollarsToCents(rate)
-  const rateInvalid = rate.trim() !== '' && cents === null
+  // Only the amounts the kind of pay uses: one typed under another kind and
+  // left behind is not part of this deal.
+  const paid = { pay_model: payModel }
+  const usesRate = hasBasePay(paid)
+  const usesCpm = hasCpm(paid)
+  const usesShare = isShare(paid)
+  const cents = !usesRate || rate.trim() === '' ? null : parseDollarsToCents(rate)
+  const rateInvalid = usesRate && rate.trim() !== '' && cents === null
+  const cpmCents = !usesCpm || cpm.trim() === '' ? null : parseDollarsToCents(cpm)
+  const cpmInvalid = usesCpm && cpm.trim() !== '' && cpmCents === null
+  const shareBps = !usesShare || share.trim() === '' ? null : parsePercentToBps(share)
+  const shareInvalid = usesShare && share.trim() !== '' && shareBps === null
   const day = volume === 'one' ? 1 : volume === null ? null : atLeastOne(perDay)
   const views = highQuality === true ? parseViews(minViews) : null
 
@@ -74,6 +91,8 @@ export function NewCampaign() {
   const missing: string[] = []
   if (name.trim() === '') missing.push('the campaign name')
   if (rateInvalid) missing.push('pay per video as an amount')
+  if (cpmInvalid) missing.push('the CPM as an amount')
+  if (shareInvalid) missing.push('the percentage as a number')
   if (volume === null) missing.push('how many videos')
   else if (day === null) missing.push('how many a day')
   if (highQuality === true && views === null) missing.push('the minimum views')
@@ -109,6 +128,9 @@ export function NewCampaign() {
           company: null,
           default_setup: 'face',
           pay_per_video_cents: cents,
+          pay_model: payModel,
+          cpm_cents: cpmCents,
+          share_bps: shareBps,
           cycle_size: null,
           posts_per_week: day * 7,
           min_views: views,
@@ -154,27 +176,37 @@ export function NewCampaign() {
         )}
       </Question>
 
-      <Question label="Pay per video" hint="Leave it empty if you don't know it yet.">
+      <Question label="How do you get paid?" group>
         {(id) => (
           <>
-            <div className="relative w-44">
-              <span aria-hidden className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-text-dim">
-                $
-              </span>
-              <input
-                id={id}
+            <PayModelPicker value={payModel} onChange={setPayModel} labelledBy={id} />
+            {usesRate ? (
+              <AmountBox
+                label="Pay per video"
+                hint="Leave it empty if you don't know it yet."
                 value={rate}
-                onChange={(event) => setRate(event.target.value)}
-                inputMode="decimal"
-                autoComplete="off"
-                aria-invalid={rateInvalid}
-                className={`${INPUT_CLASS} w-full !pl-8 text-base ${rateInvalid ? '!border-state-blocked' : ''}`}
+                onChange={setRate}
+                invalid={rateInvalid ? 'Enter an amount like 35 or 35.50.' : null}
               />
-            </div>
-            {rateInvalid ? (
-              <p role="alert" className="meta text-state-blocked">
-                Enter an amount like 35 or 35.50.
-              </p>
+            ) : null}
+            {usesCpm ? (
+              <AmountBox
+                label="CPM - what 1,000 views pay"
+                hint="Leave it empty if you don't know it yet."
+                value={cpm}
+                onChange={setCpm}
+                invalid={cpmInvalid ? 'Enter an amount like 2 or 1.50.' : null}
+              />
+            ) : null}
+            {usesShare ? (
+              <AmountBox
+                label={`Percent of ${shareOf(paid)}`}
+                hint="Leave it empty if you don't know it yet."
+                value={share}
+                onChange={setShare}
+                unit="%"
+                invalid={shareInvalid ? 'Enter a percentage like 10 or 12.5.' : null}
+              />
             ) : null}
           </>
         )}
@@ -355,6 +387,59 @@ function Question({
         {hint ? <p className="meta text-state-later">{hint}</p> : null}
       </div>
       {children(id)}
+    </div>
+  )
+}
+
+/** An amount under the kind of pay: dollars, or a percentage when `unit` is
+ *  "%". Empty is allowed - it reads "not saved yet" - and anything that is not
+ *  a number is refused rather than guessed at. */
+function AmountBox({
+  label,
+  hint,
+  value,
+  onChange,
+  invalid,
+  unit = '$',
+}: {
+  label: string
+  hint: string
+  value: string
+  onChange: (next: string) => void
+  invalid: string | null
+  unit?: '$' | '%'
+}) {
+  const id = useId()
+  return (
+    <div className="settle-in flex flex-col gap-2">
+      <div className="flex flex-col gap-0.5">
+        <label htmlFor={id} className="text-base text-text-dim">
+          {label}
+        </label>
+        <p className="meta text-state-later">{hint}</p>
+      </div>
+      <div className="relative w-44">
+        <span
+          aria-hidden
+          className={`pointer-events-none absolute inset-y-0 flex items-center text-text-dim ${unit === '$' ? 'left-4' : 'right-4'}`}
+        >
+          {unit}
+        </span>
+        <input
+          id={id}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          inputMode="decimal"
+          autoComplete="off"
+          aria-invalid={invalid !== null}
+          className={`${INPUT_CLASS} w-full text-base ${unit === '$' ? '!pl-8' : '!pr-9'} ${invalid ? '!border-state-blocked' : ''}`}
+        />
+      </div>
+      {invalid ? (
+        <p role="alert" className="meta text-state-blocked">
+          {invalid}
+        </p>
+      ) : null}
     </div>
   )
 }

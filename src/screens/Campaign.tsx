@@ -1,6 +1,7 @@
 // A campaign, on one clean page.
 //
-// What it pays, its terms (pay per video, videos a day, minimum views, the
+// What it pays, its terms (how it pays - Base, CPM, % of ad spend, % of GMV
+// or Base + CPM - and the amounts for that, videos a day, minimum views, the
 // platforms), the accounts with their logins - with the red warning while
 // there are none - the product & hook ideas and the hooks written from them,
 // and archiving it.
@@ -12,11 +13,12 @@
 // payout dates, whether videos have to be submitted - is in one "More" fold,
 // with his notes.
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { AccountsEditor } from '../components/AccountsEditor'
 import { CampaignIdeas } from '../components/CampaignIdeas'
+import { PayModelPicker } from '../components/PayModelPicker'
 import { PostizChannels } from '../components/PostizChannels'
 import { PlatformGlyph } from '../components/icons'
 import { Button, Disclosure, ScreenHeader, SectionLabel } from '../components/ui'
@@ -31,11 +33,29 @@ import type {
 import { PAYOUT_SCHEDULE_VALUES, localToday } from '../data'
 import { centsToDollarsInput, parseCount, parseDollarsToCents, saveFieldValue } from '../data/campaignFields'
 import { deliverableCents, paysPerPlatform } from '../data/earnings'
+import {
+  bpsToPercentInput,
+  formatBps,
+  hasBasePay,
+  hasCpm,
+  isShare,
+  parsePercentToBps,
+  payModelOf,
+  paysOnResults,
+  shareOf,
+} from '../data/payModel'
 import { PAYOUT_SCHEDULE_LABELS, formatDay, payoutStatus } from '../data/payouts'
 import { useData } from '../data/useData'
 import { formatViews, parseViews } from '../data/views'
 import { GENERATION_BRIEF_KEY } from '../hooks/generateHooks'
-import { campaignEarnings, formatCents, hasMonthlyOverride, monthlyPayCents, payingPlatforms } from '../money'
+import {
+  campaignEarnings,
+  formatCents,
+  hasMonthlyOverride,
+  monthlyPayCents,
+  payingPlatforms,
+  resultsTerms,
+} from '../money'
 
 interface Loaded {
   campaign: CampaignRow
@@ -120,6 +140,9 @@ export function Campaign() {
   const earnings = campaignEarnings(campaign, accounts)
   const live = accounts.filter((a) => a.is_active)
   const perWeek = campaign.posts_per_week
+  // The part that depends on views, ad spend or sales: in no figure unless
+  // he gave his own month, so it is said beside the figure instead.
+  const uncounted = hasMonthlyOverride(campaign) ? null : resultsTerms(campaign)
 
   return (
     <section className="mx-auto flex max-w-3xl flex-col gap-9">
@@ -139,9 +162,7 @@ export function Campaign() {
       {/* The headline: what a day of it pays. */}
       <div>
         <p className="label text-state-later">Pays</p>
-        {earnings === null ? (
-          <p className="mt-2 text-xl text-state-later">not saved yet</p>
-        ) : (
+        {earnings !== null ? (
           <>
             <p className="numeric mt-2 font-semibold leading-none text-text" style={{ fontSize: 'clamp(2.75rem, 13vw, 3.75rem)' }}>
               {formatCents(earnings.dayCents)}
@@ -149,24 +170,56 @@ export function Campaign() {
             </p>
             <p className="numeric meta mt-3 text-state-later">
               {formatCents(earnings.weekCents)} a week · {formatCents(earnings.monthCents)} a month
+              {uncounted ? ` · plus ${uncounted}` : ''}
             </p>
           </>
+        ) : paysOnResults(campaign) ? (
+          <ResultsHeadline campaign={campaign} />
+        ) : (
+          <p className="mt-2 text-xl text-state-later">not saved yet</p>
         )}
       </div>
 
       <div className="flex flex-col gap-3">
         <SectionLabel>Terms</SectionLabel>
+        <PayModelQuestion campaign={campaign} onChange={(pay_model) => saveColumn({ pay_model })} />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <InlineEdit
-            label="Pay per video"
-            display={campaign.pay_per_video_cents === null ? null : formatCents(campaign.pay_per_video_cents)}
-            initial={campaign.pay_per_video_cents === null ? '' : centsToDollarsInput(campaign.pay_per_video_cents)}
-            parse={parseDollarsToCents}
-            allowEmpty
-            inputMode="decimal"
-            invalid="Enter an amount like 35 or 35.50."
-            onSave={(cents) => saveField('pay_per_video_cents', cents === null ? null : String(cents))}
-          />
+          {hasBasePay(campaign) ? (
+            <InlineEdit
+              label="Pay per video"
+              display={campaign.pay_per_video_cents === null ? null : formatCents(campaign.pay_per_video_cents)}
+              initial={campaign.pay_per_video_cents === null ? '' : centsToDollarsInput(campaign.pay_per_video_cents)}
+              parse={parseDollarsToCents}
+              allowEmpty
+              inputMode="decimal"
+              invalid="Enter an amount like 35 or 35.50."
+              onSave={(cents) => saveField('pay_per_video_cents', cents === null ? null : String(cents))}
+            />
+          ) : null}
+          {hasCpm(campaign) ? (
+            <InlineEdit
+              label="CPM · 1,000 views"
+              display={campaign.cpm_cents == null ? null : formatCents(campaign.cpm_cents)}
+              initial={campaign.cpm_cents == null ? '' : centsToDollarsInput(campaign.cpm_cents)}
+              parse={parseDollarsToCents}
+              allowEmpty
+              inputMode="decimal"
+              invalid="Enter an amount like 2 or 1.50."
+              onSave={(cents) => saveColumn({ cpm_cents: cents })}
+            />
+          ) : null}
+          {isShare(campaign) ? (
+            <InlineEdit
+              label={`% of ${shareOf(campaign)}`}
+              display={campaign.share_bps == null ? null : formatBps(campaign.share_bps)}
+              initial={campaign.share_bps == null ? '' : bpsToPercentInput(campaign.share_bps)}
+              parse={parsePercentToBps}
+              allowEmpty
+              inputMode="decimal"
+              invalid="Enter a percentage like 10 or 12.5."
+              onSave={(bps) => saveColumn({ share_bps: bps })}
+            />
+          ) : null}
           {/* Stored as a week (posts_per_week = a day x 7); asked and shown
               as a day. A week that is not a whole number of days - a deal
               written as five a week - is shown as it is. */}
@@ -218,11 +271,14 @@ export function Campaign() {
       {/* Set once, read by the Post screen and the money: one fold. */}
       <Disclosure summary="More" trailing="payouts, notes">
         <div className="flex flex-col gap-5 pt-1">
-          <CrossPostPay
-            campaign={campaign}
-            accounts={accounts}
-            onToggle={(on) => saveColumn({ pays_per_platform: on })}
-          />
+          {/* Only a fixed pay per video can be paid per platform. */}
+          {hasBasePay(campaign) ? (
+            <CrossPostPay
+              campaign={campaign}
+              accounts={accounts}
+              onToggle={(on) => saveColumn({ pays_per_platform: on })}
+            />
+          ) : null}
 
           <MonthlyPay
             campaign={campaign}
@@ -456,6 +512,65 @@ function InlineEdit({
         <span className="numeric break-words text-xl font-semibold leading-tight text-text">{display}</span>
       )}
     </button>
+  )
+}
+
+/** "How do you get paid?" over the terms: one tap saves it, and the boxes
+ *  under it change to the amounts that kind of pay uses. */
+function PayModelQuestion({
+  campaign,
+  onChange,
+}: {
+  campaign: CampaignRow
+  onChange: (next: CampaignRow['pay_model']) => Promise<void>
+}) {
+  const id = useId()
+  return (
+    <div className="flex flex-col gap-2">
+      <p id={id} className="text-base font-semibold text-text">
+        How do you get paid?
+      </p>
+      <PayModelPicker
+        value={payModelOf(campaign)}
+        onChange={(next) => {
+          if (next !== payModelOf(campaign)) void onChange(next)
+        }}
+        labelledBy={id}
+      />
+    </div>
+  )
+}
+
+/** The headline for a deal with no fixed figure: the rate it pays on views,
+ *  ad spend or sales, big, and what it depends on. Nothing is worked out from
+ *  it - what views or sales come to is not known here. */
+function ResultsHeadline({ campaign }: { campaign: CampaignRow }) {
+  const cpm = hasCpm(campaign)
+  const amount = cpm
+    ? campaign.cpm_cents == null
+      ? null
+      : formatCents(campaign.cpm_cents)
+    : campaign.share_bps == null
+      ? null
+      : formatBps(campaign.share_bps)
+  const unit = cpm ? 'per 1,000 views' : `of ${shareOf(campaign)}`
+  const dependsOn = cpm ? 'views' : payModelOf(campaign) === 'gmv' ? 'the sales your videos make' : "the brand's ad spend"
+  const baseMissing = hasBasePay(campaign) && campaign.pay_per_video_cents === null
+  return (
+    <>
+      {amount === null ? (
+        <p className="mt-2 text-xl text-state-later">not saved yet</p>
+      ) : (
+        <p className="numeric mt-2 font-semibold leading-none text-text" style={{ fontSize: 'clamp(2.75rem, 13vw, 3.75rem)' }}>
+          {amount}
+          <span className="ml-2 text-xl font-normal text-text-dim">{unit}</span>
+        </p>
+      )}
+      <p className="meta mt-3 text-state-later">
+        Depends on {dependsOn}
+        {baseMissing ? ' · pay per video not saved yet' : ''}
+      </p>
+    </>
   )
 }
 

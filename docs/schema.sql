@@ -73,6 +73,11 @@ create type earnings_source as enum ('checkoff', 'reversal');
 -- filmed, videos edited.
 create type batch_stage as enum ('planned', 'filmed', 'edited');
 
+-- How a campaign pays (campaigns.pay_model): a fixed amount per video, per
+-- 1,000 views, a share of the brand's ad spend or of the sales (GMV), or a
+-- fixed amount per video plus per 1,000 views.
+create type pay_model as enum ('base', 'cpm', 'ad_spend', 'gmv', 'base_cpm');
+
 -- ---------------------------------------------------------------------------
 -- Campaigns
 -- ---------------------------------------------------------------------------
@@ -165,6 +170,25 @@ create table campaigns (
   -- only, never what a video earns. Null: no minimum, nothing tracked. Set by
   -- him, never guessed.
   min_views integer default null check (min_views is null or min_views > 0),
+
+  -- How the deal pays, at his request: "Base, CPM, % of ad spend or % of GMV,
+  -- Base + CPM". 'base' is pay_per_video_cents for every video, the only kind
+  -- there was before this column, so every existing campaign is 'base'.
+  -- 'cpm' pays cpm_cents for every 1,000 views; 'base_cpm' pays both;
+  -- 'ad_spend' and 'gmv' pay share_bps of what the brand spends running the
+  -- videos as ads, or of the sales they make.
+  --
+  -- Only the fixed part is ever money on the screens. What views, ad spend or
+  -- sales come to is not known when he ticks a post, so it is never guessed:
+  -- a campaign paid that way counts in the totals only through his own month
+  -- (monthly_pay_override_cents). The amounts not in use for the kind chosen
+  -- are kept, so switching back brings them back, and are never read.
+  pay_model pay_model not null default 'base',
+  -- What 1,000 views pay, in cents. Null: not saved yet.
+  cpm_cents integer default null check (cpm_cents is null or cpm_cents >= 0),
+  -- The percentage of ad spend or GMV, in hundredths of a percent (1000 is
+  -- 10%), so it is an integer like every amount here. Null: not saved yet.
+  share_bps integer default null check (share_bps is null or (share_bps >= 0 and share_bps <= 10000)),
 
   -- Posts the campaign owes per WEEK. The money side reads this: a week pays
   -- rate x posts_per_week, a day is a seventh of that and a month is 30/7 of

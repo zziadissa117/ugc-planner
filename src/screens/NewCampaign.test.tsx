@@ -343,3 +343,85 @@ describe('saving', () => {
     })
   })
 })
+
+describe('how it pays', () => {
+  it('starts on Base, and each kind says what it means on a tap of its i', async () => {
+    const user = userEvent.setup()
+    renderForm()
+    const group = screen.getByRole('radiogroup', { name: 'How do you get paid?' })
+    expect(screen.getByRole('radio', { name: 'Base' })).toHaveAttribute('aria-checked', 'true')
+    for (const kind of ['CPM', '% of ad spend', '% of GMV', 'Base + CPM']) {
+      expect(screen.getByRole('radio', { name: kind })).toHaveAttribute('aria-checked', 'false')
+    }
+    expect(group).toBeInTheDocument()
+
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'What % of GMV means' }))
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/gross merchandise value/)
+    // A tap anywhere else puts it away.
+    await user.click(screen.getByLabelText('Campaign name'))
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  it('shows what an i means on a hover with a mouse', async () => {
+    const user = userEvent.setup()
+    renderForm()
+    await user.hover(screen.getByRole('button', { name: 'What CPM means' }))
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/every 1,000 views/)
+    await user.unhover(screen.getByRole('button', { name: 'What CPM means' }))
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  it('saves CPM as integer cents per 1,000 views, with no pay per video', async () => {
+    const user = userEvent.setup()
+    renderForm()
+    await user.type(screen.getByLabelText('Campaign name'), 'Vaza')
+    await user.type(screen.getByLabelText('Pay per video'), '35')
+    await user.click(screen.getByRole('radio', { name: 'CPM' }))
+    expect(screen.queryByLabelText('Pay per video')).toBeNull()
+    await user.type(screen.getByLabelText('CPM - what 1,000 views pay'), '1.50')
+    await user.click(screen.getByRole('radio', { name: '1 a day' }))
+    await user.click(screen.getByRole('button', { name: 'Save campaign' }))
+
+    expect(await saved()).toMatchObject({ pay_model: 'cpm', cpm_cents: 150, pay_per_video_cents: null, share_bps: null })
+  })
+
+  it('saves Base + CPM with both amounts', async () => {
+    const user = userEvent.setup()
+    renderForm()
+    await user.type(screen.getByLabelText('Campaign name'), 'Vaza')
+    await user.click(screen.getByRole('radio', { name: 'Base + CPM' }))
+    await user.type(screen.getByLabelText('Pay per video'), '20')
+    await user.type(screen.getByLabelText('CPM - what 1,000 views pay'), '1')
+    await user.click(screen.getByRole('radio', { name: '1 a day' }))
+    await user.click(screen.getByRole('button', { name: 'Save campaign' }))
+
+    expect(await saved()).toMatchObject({ pay_model: 'base_cpm', pay_per_video_cents: 2000, cpm_cents: 100 })
+  })
+
+  it('saves a share of GMV as hundredths of a percent, and refuses one that is not a percentage', async () => {
+    const user = userEvent.setup()
+    renderForm()
+    await user.type(screen.getByLabelText('Campaign name'), 'Shop')
+    await user.click(screen.getByRole('radio', { name: '% of GMV' }))
+    await user.click(screen.getByRole('radio', { name: '1 a day' }))
+    await user.type(screen.getByLabelText('Percent of GMV'), '150')
+    expect(screen.getByText('Enter a percentage like 10 or 12.5.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save campaign' })).toBeDisabled()
+
+    await user.clear(screen.getByLabelText('Percent of GMV'))
+    await user.type(screen.getByLabelText('Percent of GMV'), '12.5')
+    await user.click(screen.getByRole('button', { name: 'Save campaign' }))
+    expect(await saved()).toMatchObject({ pay_model: 'gmv', share_bps: 1250, pay_per_video_cents: null })
+  })
+
+  it('can leave the amount empty - "not saved yet", never a guess', async () => {
+    const user = userEvent.setup()
+    renderForm()
+    await user.type(screen.getByLabelText('Campaign name'), 'Ads')
+    await user.click(screen.getByRole('radio', { name: '% of ad spend' }))
+    await user.click(screen.getByRole('radio', { name: '1 a day' }))
+    await user.click(screen.getByRole('button', { name: 'Save campaign' }))
+    expect(await saved()).toMatchObject({ pay_model: 'ad_spend', share_bps: null })
+  })
+})

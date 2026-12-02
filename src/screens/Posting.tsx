@@ -42,6 +42,7 @@ import { SPRINGS, useSpring } from '../motion'
 import type { Campaign, CampaignAccount, EarningsEvent, SideIncome, Video, VideoPost } from '../data'
 import { localToday } from '../data'
 import { earnedOnDate, payForAccount, paysPerPlatform } from '../data/earnings'
+import { baseRateCents } from '../data/payModel'
 import {
   boardsForToday,
   markAllOwed,
@@ -57,7 +58,7 @@ import {
 import { ensureTodaysQuota } from '../data/today'
 import { useData } from '../data/useData'
 import { useLoaded } from '../data/useLoaded'
-import { formatCents, hasOwnPostOrder, inPostOrder, sideIncomeUsdCents, toCadCents } from '../money'
+import { formatCents, hasOwnPostOrder, inPostOrder, payTerms, resultsTerms, sideIncomeUsdCents, toCadCents } from '../money'
 import { useIsOwner } from '../sync/owner'
 import { loadPostizPosts } from '../sync/postizPosts'
 import { isMuted, playCashRegister, primeCashRegister, setMuted } from '../sound'
@@ -727,9 +728,9 @@ function NeuralView({
   // Sized by what the campaign pays a video - the same weight the whole app
   // now sorts by, made visible here as size instead of position. A campaign
   // with no rate saved gets the smallest node rather than the app guessing.
-  const maxRate = Math.max(1, ...boards.map((b) => b.campaign.pay_per_video_cents ?? 0))
+  const maxRate = Math.max(1, ...boards.map((b) => baseRateCents(b.campaign) ?? 0))
   const campaignR = (board: PostingBoard) => {
-    const rate = board.campaign.pay_per_video_cents ?? 0
+    const rate = baseRateCents(board.campaign) ?? 0
     return 3.5 + (6 - 3.5) * (rate / maxRate)
   }
 
@@ -1011,7 +1012,6 @@ function CampaignBoard({
   onUncheckAll: () => void
 }) {
   const { campaign, rows, slots, quota, doneToday } = board
-  const rate = campaign.pay_per_video_cents
   const filled = doneToday >= quota && quota > 0
   const open = openOwedCells(board).length
   const ticked = tickedCells(board).length
@@ -1023,8 +1023,9 @@ function CampaignBoard({
     campaign,
     rows.map((row) => row.account),
   )
+  // The deal in a few words - "$35.00 a post", "$2.00 CPM", "10% of GMV".
   const money = [
-    perPlatform ? 'paid per platform' : rate === null ? null : `${formatCents(rate)} a post`,
+    perPlatform ? ['paid per platform', resultsTerms(campaign)].filter(Boolean).join(' + ') : payTerms(campaign),
     made > 0 ? `${formatCents(made)} made` : null,
   ].filter((part): part is string => part !== null)
   // Unchecking a whole day is one tap away from a lot of lost green, so the

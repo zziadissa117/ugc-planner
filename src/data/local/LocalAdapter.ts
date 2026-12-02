@@ -28,6 +28,7 @@ import {
   paysPerPlatform,
   tickAmountCents,
 } from '../earnings'
+import { baseRateCents } from '../payModel'
 import { lastPress, openBatch, tallyOf } from '../batch'
 import { nextPhase, previousPhase } from '../phases'
 import { statusAfterWarmup, warmupCompletions } from '../warmup'
@@ -269,6 +270,9 @@ export class LocalAdapter implements DataAdapter {
       cycle_size: campaign.cycle_size,
       monthly_pay_override_cents: campaign.monthly_pay_override_cents ?? null,
       pays_per_platform: campaign.pays_per_platform ?? false,
+      pay_model: campaign.pay_model ?? 'base',
+      cpm_cents: campaign.cpm_cents ?? null,
+      share_bps: campaign.share_bps ?? null,
       needs_submission: campaign.needs_submission ?? false,
       post_position: campaign.post_position ?? null,
       cutter_campaign_id: campaign.cutter_campaign_id ?? null,
@@ -370,7 +374,8 @@ export class LocalAdapter implements DataAdapter {
    *  that snapshot is what stops a rate change from rewriting what past work
    *  earned. This only ever fills in a blank. */
   private async backfillWithin(tx: Transaction, campaign: Campaign): Promise<number> {
-    if (campaign.pay_per_video_cents === null) return 0
+    const rate = baseRateCents(campaign)
+    if (rate === null) return 0
 
     const posted = (await tx
       .table('videos')
@@ -384,7 +389,7 @@ export class LocalAdapter implements DataAdapter {
     for (const video of unpriced) {
       const row: Video = {
         ...video,
-        rate_snapshot_cents: campaign.pay_per_video_cents,
+        rate_snapshot_cents: rate,
         updated_at: timestamp,
       }
       assertRow('videos', row)
@@ -781,7 +786,9 @@ export class LocalAdapter implements DataAdapter {
       // right now. Phase 7 keeps unpriced videos out of the DOCUMENTED figure,
       // counts them in amber, and backfills the snapshot onto exactly those
       // videos once the rate is confirmed.
-      row.rate_snapshot_cents = campaign.pay_per_video_cents
+      // A deal with no fixed pay per video (CPM, a share of ad spend or GMV)
+      // has no rate to lock: null, like a rate not saved yet.
+      row.rate_snapshot_cents = baseRateCents(campaign)
     }
 
     if (video.phase === 'posted' && target !== 'posted') {
@@ -942,9 +949,10 @@ export class LocalAdapter implements DataAdapter {
     // $52.50 for a $35 video, kept forever by the append-only history. So a
     // tick never pays more than what is left of the rate after the video's
     // live checkoffs. Platforms paid separately have no shared rate to cap.
-    if (amount !== null && !paysPerPlatform(campaign, accounts) && campaign.pay_per_video_cents !== null) {
+    const rate = baseRateCents(campaign)
+    if (amount !== null && !paysPerPlatform(campaign, accounts) && rate !== null) {
       const paid = liveCheckoffs(events).reduce((sum, e) => sum + e.amount_cents, 0)
-      amount = Math.min(amount, Math.max(0, campaign.pay_per_video_cents - paid))
+      amount = Math.min(amount, Math.max(0, rate - paid))
     }
     // No rate, or a bonus-only account, or a share that rounds to nothing:
     // there is no money to record, and a zero row would only be noise.

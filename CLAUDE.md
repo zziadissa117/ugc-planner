@@ -233,6 +233,18 @@ a day silently changed both the obligation and the earnings, and the screens
 showed "$105/day" and "19 of 6 posted" as a result. Platforms say *where* a
 deliverable goes, never *how many* there are.
 
+**How a campaign pays is one of five kinds** (`campaigns.pay_model`, at his
+request): Base (`pay_per_video_cents` for every video - every campaign before
+this), CPM (`cpm_cents` per 1,000 views), % of ad spend or % of GMV
+(`share_bps`, hundredths of a percent), and Base + CPM. Each has a little
+"i" saying what it means (`PayModelPicker.tsx`, words in
+`src/data/payModel.ts`). Only the fixed part is ever money the app works out:
+a tick on a CPM or share deal earns nothing in `earnings_events`, and what
+views, ad spend or sales come to is never guessed - it is said beside the
+figures ("plus $2.00 CPM", "Not counted: ...") and counts in the totals only
+through his own month. Every money calculation reads the per-video rate
+through `baseRateCents`.
+
 **The Post screen is a grid, not a list of videos.** Rows are the campaign's
 accounts, columns are the deliverables owed today (`src/data/posting.ts`).
 Ticking a box records a `video_post`; ticking three platforms for the same

@@ -56,8 +56,10 @@ import type {
   VideoPhase,
   VideoPost,
   WarmupEvent,
+  WarmupMark,
   WorkSession,
 } from './schema'
+import type { WarmupMarkKey } from './warmupChecklist'
 
 /** A complete, portable copy of every table. This is the backup of record:
  *  browsers block downloads in some contexts, so it is rendered into a
@@ -90,6 +92,7 @@ export interface BackupSnapshot {
   batches: Batch[]
   batch_marks: BatchMark[]
   bottlenecks: Bottleneck[]
+  warmup_marks: WarmupMark[]
   bonus_tiers: BonusTier[]
   bonus_claims: BonusClaim[]
   time_estimates: TimeEstimate[]
@@ -409,6 +412,19 @@ export interface DataAdapter {
   addBottleneck(body: string): Promise<Bottleneck>
   /** Marks it solved (now), or - with `solved` false - brings it back. */
   setBottleneckSolved(id: string, solved: boolean): Promise<Bottleneck>
+
+  // --- Warm-up checklist --------------------------------------------------------
+  //
+  // The steps a new account gets (src/data/warmupChecklist.ts). Every tick is
+  // a warmup_marks row, only ever added: the latest row for an account's step
+  // is its state. It gates nothing - posting never waits on it.
+
+  /** Every mark, oldest first. */
+  listWarmupMarks(): Promise<WarmupMark[]>
+  /** Ticks one step of an account's checklist, or - with `done` false -
+   *  un-ticks it. 'skipped' is the one key that is not a step: the account is
+   *  not new, and is left off the list. */
+  markWarmupStep(input: { account_id: string; step: WarmupMarkKey; done: boolean }): Promise<WarmupMark>
 
   // --- Ideate notes -----------------------------------------------------------
   //

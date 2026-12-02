@@ -31,6 +31,7 @@ import {
 import { lastPress, openBatch, tallyOf } from '../batch'
 import { nextPhase, previousPhase } from '../phases'
 import { statusAfterWarmup, warmupCompletions } from '../warmup'
+import type { WarmupMarkKey } from '../warmupChecklist'
 import type {
   BonusClaim,
   BonusTier,
@@ -53,6 +54,7 @@ import type {
   BatchMark,
   BatchStage,
   Bottleneck,
+  WarmupMark,
   NewBonusTier,
   NewCampaign,
   NewCampaignAccount,
@@ -1395,6 +1397,37 @@ export class LocalAdapter implements DataAdapter {
     })
   }
 
+  // --- Warm-up checklist ---------------------------------------------------
+
+  async listWarmupMarks(): Promise<WarmupMark[]> {
+    const rows = await this.db.warmup_marks.toArray()
+    return rows.sort((a, b) => Date.parse(a.made_at) - Date.parse(b.made_at) || a.id.localeCompare(b.id))
+  }
+
+  async markWarmupStep(input: { account_id: string; step: WarmupMarkKey; done: boolean }): Promise<WarmupMark> {
+    const stamp = now()
+    const draft: WarmupMark = {
+      id: newId(),
+      user_id: this.userId,
+      account_id: input.account_id,
+      step: input.step,
+      done: input.done,
+      made_at: stamp,
+      updated_at: stamp,
+    }
+    assertRow('warmup_marks', draft)
+    return this.tx([this.db.warmup_marks, this.db.campaign_accounts, this.db._outbox], async (tx) => {
+      await this.requireRow(tx, 'campaign_accounts', input.account_id)
+      // The latest mark for a step is its state, so a tick and its un-tick in
+      // the same millisecond still have to land in the order he tapped them.
+      const marks = (await tx.table('warmup_marks').where('account_id').equals(input.account_id).toArray()) as WarmupMark[]
+      const row = { ...draft, made_at: nextMadeAt(marks, stamp) }
+      await tx.table('warmup_marks').add(row)
+      this.enqueue(tx, 'warmup_marks', row.id, 'insert', row)
+      return row
+    })
+  }
+
   // --- Ideate notes ------------------------------------------------------
 
   async listIdeateNotes(options: { campaignId?: string; weekStart?: string } = {}): Promise<IdeateNote[]> {
@@ -2049,6 +2082,7 @@ export class LocalAdapter implements DataAdapter {
       batches,
       batch_marks,
       bottlenecks,
+      warmup_marks,
       bonus_tiers,
       bonus_claims,
       time_estimates,
@@ -2076,6 +2110,7 @@ export class LocalAdapter implements DataAdapter {
       this.db.batches.toArray(),
       this.db.batch_marks.toArray(),
       this.db.bottlenecks.toArray(),
+      this.db.warmup_marks.toArray(),
       this.db.bonus_tiers.toArray(),
       this.db.bonus_claims.toArray(),
       this.db.time_estimates.toArray(),
@@ -2107,6 +2142,7 @@ export class LocalAdapter implements DataAdapter {
       batches,
       batch_marks,
       bottlenecks,
+      warmup_marks,
       bonus_tiers,
       bonus_claims,
       time_estimates,
@@ -2424,7 +2460,7 @@ export const BACKUP_FORMAT_VERSION = 1
 /** A mark's made_at: now, or a millisecond after the batch's latest mark when
  *  two presses land in the same millisecond - Undo takes back the newest, so
  *  the order has to be the order he pressed in. */
-function nextMadeAt(marks: readonly BatchMark[], stamp: string): string {
+function nextMadeAt(marks: readonly { made_at: string }[], stamp: string): string {
   const latest = marks.reduce((max, m) => Math.max(max, Date.parse(m.made_at)), -Infinity)
   const at = Date.parse(stamp)
   return at > latest ? stamp : new Date(latest + 1).toISOString()

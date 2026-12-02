@@ -673,6 +673,22 @@ export interface Bottleneck {
 export type NewBottleneck = Omit<Bottleneck, 'user_id' | 'id' | 'created_at' | 'solved_at' | 'updated_at'> &
   Partial<Pick<Bottleneck, 'id' | 'created_at' | 'solved_at' | 'updated_at'>>
 
+/** Mirrors `warmup_marks`. */
+export interface WarmupMark {
+  id: string
+  user_id: string
+  account_id: string
+  step: string
+  done: boolean
+  made_at: string
+  updated_at: string
+}
+
+/** `warmup_marks` as supplied by a caller: user_id comes from the session, and
+ *  columns the database defaults are optional. */
+export type NewWarmupMark = Omit<WarmupMark, 'user_id' | 'id' | 'made_at' | 'updated_at'> &
+  Partial<Pick<WarmupMark, 'id' | 'made_at' | 'updated_at'>>
+
 // --- Table registry ------------------------------------------------------
 
 /** Every table, in dependency order: parents before children, so an import
@@ -704,6 +720,7 @@ export const TABLE_NAMES = [
   'batches',
   'batch_marks',
   'bottlenecks',
+  'warmup_marks',
 ] as const
 
 export type TableName = (typeof TABLE_NAMES)[number]
@@ -736,6 +753,7 @@ export interface TableRowMap {
   batches: Batch
   batch_marks: BatchMark
   bottlenecks: Bottleneck
+  warmup_marks: WarmupMark
 }
 
 // --- Constraints carried over from the SQL --------------------------------
@@ -871,6 +889,9 @@ export const SQL_COLUMN_CHECKS: Readonly<Record<string, Readonly<Record<string, 
   },
   bottlenecks: {
     body: ["check (char_length(body) between 1 and 500)"],
+  },
+  warmup_marks: {
+    step: ["check (char_length(step) between 1 and 40)"],
   },
 }
 
@@ -1177,6 +1198,15 @@ export const SQL_COLUMNS: Readonly<Record<TableName, readonly { name: string; nu
     { name: 'body', nullable: false, sqlDefault: null },
     { name: 'created_at', nullable: false, sqlDefault: "now()" },
     { name: 'solved_at', nullable: true, sqlDefault: "null" },
+    { name: 'updated_at', nullable: false, sqlDefault: "now()" },
+  ],
+  warmup_marks: [
+    { name: 'id', nullable: false, sqlDefault: "gen_random_uuid()" },
+    { name: 'user_id', nullable: false, sqlDefault: null },
+    { name: 'account_id', nullable: false, sqlDefault: null },
+    { name: 'step', nullable: false, sqlDefault: null },
+    { name: 'done', nullable: false, sqlDefault: null },
+    { name: 'made_at', nullable: false, sqlDefault: "now()" },
     { name: 'updated_at', nullable: false, sqlDefault: "now()" },
   ],
 }

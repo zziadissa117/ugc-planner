@@ -69,6 +69,13 @@ table a missing table must stop the sync.
 owner policy and RLS, and the REST API answering 200). It shipped before the
 SQL, covered by `MAY_BE_MISSING_ON_SERVER`, and can come out of that set with
 the next change that ships.
+0029 (`warmup_marks`: the ticks on a new account's warm-up checklist, `/warmup`)
+was applied on 2026-12-01 (2026-12-02 UTC) through Supabase's tooling after the
+owner approved it, recorded there as `warmup_marks`; checked afterwards (the
+table and its seven columns, RLS on, the owner policy, the index, and the REST
+API answering 200). It shipped before the SQL, covered by
+`MAY_BE_MISSING_ON_SERVER`, and can come out of that set with the next change
+that ships.
 0024, 0025 and 0026 are live (checked 2026-11-30: trybe_videos, coach_notes
 and postiz_posts answer), whatever the lines below say.
 0026 (`postiz_posts`: postiz_posts, postiz_state - what the planner read from each

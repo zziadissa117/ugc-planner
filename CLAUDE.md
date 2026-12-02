@@ -32,9 +32,10 @@ Five tabs:
   for all its notes in full under its row; read only - `CampaignNotes.tsx`;
   hidden until a campaign has a note), today's
   sessions, the Trybe timer with "+1 video" (`trybe_videos`; counted today,
-  this week and this month, from the rows), a countdown
-  "Used for warm-ups", and one "Hook generation" button (`/hooks`,
-  `Hooks.tsx`). No posts row.
+  this week and this month, from the rows), the warm-up line ("4 to do
+  today", opens `/warmup` - `WarmupLine.tsx`; only there while a new account
+  has a checklist), a countdown "Used for warm-ups", and one "Hook
+  generation" button (`/hooks`, `Hooks.tsx`). No posts row.
 - **POST** (`Posting.tsx`): "X of Y posts done today" and the tick grid.
   Between each campaign's name and its Analytics button, what the cutter (or
   Postiz) has going out for it today and when - "1 posted · 9:04 am",
@@ -53,6 +54,25 @@ Five tabs:
   or EDIT backlog coming back: it is his own new request, and the one place
   filmed and edited are counted. It never touches a video, a POST box or the
   money, and never reads the cutter.
+- **Warm-up** (`/warmup`, `Warmup.tsx`, `src/data/warmupChecklist.ts`): the
+  checklist every new Instagram, TikTok or Facebook account gets, at his
+  request ("whenever I create an account it needs to be warmed directly and
+  it could be a system implemented in the planner"). Counted from the day the
+  account was added: set up on day 1 (profile, status screen clean, countries
+  only if the brief checks them), a 15-30 minute scroll session on days 1 and
+  2, the first brand video on day 3, "are the first videos being shown" on day
+  5, and a verdict on day 14. One card per account, one line per step, one
+  tap to tick; what a step means and where it is in the platform's app open
+  on a tap on its name. Every tick is a `warmup_marks` row, only ever added
+  (an un-tick is a row with `done` false; the latest row is the state).
+  "Not a new account" puts one aside. It comes from his framework checked
+  against research (`reports/Social account warm up framework.md`), and two
+  things from that are deliberate: there is **no "warm-up post must hit
+  1,000" test** (a normal new account's video lands in the low hundreds, so
+  that test failed working accounts - the account is judged on its run of
+  videos, on day 14), and it **gates nothing** - `canPostFrom` is still
+  always true and POST never reads it. No platform publishes a warm-up
+  period; the app must not present these steps as a platform rule.
 - **CAMPAIGNS** (`Campaigns.tsx`, `NewCampaign.tsx`, `Campaign.tsx`): a
   campaign is typed in on one page - name, pay per video, videos a day,
   minimum views, platforms and accounts. High-quality campaigns (a minimum view
@@ -87,6 +107,11 @@ Five tabs:
 > always true), brief and contract upload and the parser review screen
 > ("remove the brief/contract upload"), and the Money tab. The work clock and
 > streak went with the old home screen.
+>
+> The warm-up checklist (`/warmup`) is **not** the removed warm-up tracking
+> coming back. What was removed is the per-account warm-up queue on TODAY and
+> the `status` that held an account off the Post tab; the checklist is his
+> own later request, holds nothing back, and leaves `status` unread.
 
 ## Stack - locked, do not substitute
 

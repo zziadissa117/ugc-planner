@@ -7,7 +7,9 @@
 //                       (GoingOut.tsx)
 //   3. Today          - the session on now or next, and the day's sessions
 //   4. Trybe videos   - the Trybe timer, "+1 video", today's and the week's count
-//   5. Timer          - a plain countdown, used for warm-ups
+//   5. Timer          - a plain countdown, used for warm-ups, and above it
+//                       the warm-up line while a new account has a checklist
+//                       (WarmupLine.tsx, opens /warmup)
 //   6. Hooks          - one button into hook generation (/hooks)
 //
 // No posts row: "Don't have a Posts button in the Today section. It makes no
@@ -25,6 +27,7 @@ import { CampaignNotes } from '../components/CampaignNotes'
 import { GoingOut } from '../components/GoingOut'
 import { SparkIcon } from '../components/icons'
 import { TrybeTimer, WarmupCountdown } from '../components/TodayTimers'
+import { WarmupLine } from '../components/WarmupLine'
 import { WeekCalendar } from '../components/WeekCalendar'
 import { Card, ScreenHeader, SectionLabel, StateDot } from '../components/ui'
 import { buttonClass } from '../components/styles'
@@ -135,7 +138,12 @@ export function Now() {
 
       <TrybeTimer minutes={trybeMinutes(minutesPerDay)} now={now} lit={recordingNow} />
 
-      <WarmupCountdown />
+      {/* The checklist's line sits on the timer it is done with. It is not
+          there at all unless a new account is being warmed up. */}
+      <div className="flex flex-col gap-3">
+        <WarmupLine today={day} />
+        <WarmupCountdown />
+      </div>
 
       <HookGeneration />
     </section>

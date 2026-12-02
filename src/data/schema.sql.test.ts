@@ -28,6 +28,7 @@ import MIGRATION_0024 from '../../docs/migrations/0024_trybe_and_ideate.sql?raw'
 import MIGRATION_0025 from '../../docs/migrations/0025_coach_notes.sql?raw'
 import MIGRATION_0027 from '../../docs/migrations/0027_batches.sql?raw'
 import MIGRATION_0028 from '../../docs/migrations/0028_bottlenecks.sql?raw'
+import MIGRATION_0029 from '../../docs/migrations/0029_warmup_marks.sql?raw'
 import SCHEMA_BEFORE_0016 from '../../docs/migrations/fixtures/schema.before-0016.sql?raw'
 
 /** The pieces Supabase supplies that plain Postgres does not. */
@@ -97,6 +98,7 @@ describe('docs/schema.sql', () => {
       'video_posts',
       'videos',
       'warmup_events',
+      'warmup_marks',
       'work_sessions',
     ])
   })
@@ -130,7 +132,7 @@ describe('docs/schema.sql', () => {
        join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity`,
     )
-    expect(rls.rows).toHaveLength(26)
+    expect(rls.rows).toHaveLength(27)
   })
 
   it.each(['phase_events', 'warmup_events', 'earnings_events'])(
@@ -741,6 +743,79 @@ describe('docs/migrations/0028_bottlenecks.sql', () => {
   }, 120_000)
 })
 
+const WARMUP_CAMPAIGN = 'aaaaaaaa-0029-4000-8000-000000000001'
+const WARMUP_ACCOUNT = 'aaaaaaaa-0029-4000-8000-000000000002'
+
+describe('warmup_marks', () => {
+  it("takes a tick and its un-tick for one account's step, and refuses an empty step or one over 40 characters", async () => {
+    await db.exec(`insert into campaigns (id, user_id, name) values ('${WARMUP_CAMPAIGN}', '${USER}', 'Warm-up test')`)
+    await db.exec(
+      `insert into campaign_accounts (id, user_id, campaign_id, platform) values ('${WARMUP_ACCOUNT}', '${USER}', '${WARMUP_CAMPAIGN}', 'Instagram')`,
+    )
+    const insert = (step: string, done: boolean) =>
+      db.exec(`insert into warmup_marks (user_id, account_id, step, done) values ('${USER}', '${WARMUP_ACCOUNT}', '${step}', ${done})`)
+    await insert('profile', true)
+    await insert('profile', false)
+    await insert('skipped', true)
+    await expect(insert('', true)).rejects.toThrow()
+    await expect(insert('x'.repeat(41), true)).rejects.toThrow()
+    const rows = await db.query<{ n: number }>(`select count(*)::int as n from warmup_marks where account_id = '${WARMUP_ACCOUNT}'`)
+    expect(rows.rows[0].n).toBe(3)
+  })
+
+  it('goes with its account', async () => {
+    await db.exec(`delete from campaign_accounts where id = '${WARMUP_ACCOUNT}'`)
+    const rows = await db.query<{ n: number }>(`select count(*)::int as n from warmup_marks where account_id = '${WARMUP_ACCOUNT}'`)
+    expect(rows.rows[0].n).toBe(0)
+    await db.exec(`delete from campaigns where id = '${WARMUP_CAMPAIGN}'`)
+  })
+
+  it('is owner-only, like every other table', async () => {
+    await expectOwnerOnly(db, 'warmup_marks')
+  })
+})
+
+describe('docs/migrations/0029_warmup_marks.sql', () => {
+  it('adds the table to a database that ran everything before it, and can be run twice', async () => {
+    const old = new PGlite()
+    try {
+      await old.exec(SUPABASE_STUB)
+      await old.exec(`insert into auth.users (id) values ('${USER}')`)
+      await old.exec(SCHEMA_BEFORE_0016)
+      for (const migration of [
+        MIGRATION_0016,
+        MIGRATION_0017,
+        MIGRATION_0018,
+        MIGRATION_0019,
+        MIGRATION_0022,
+        MIGRATION_0023,
+        MIGRATION_0024,
+        MIGRATION_0025,
+        MIGRATION_0027,
+        MIGRATION_0028,
+      ]) {
+        await old.exec(migration)
+      }
+      await old.exec(MIGRATION_0029)
+      await old.exec(MIGRATION_0029)
+      await expectOwnerOnly(old, 'warmup_marks')
+    } finally {
+      await old.close()
+    }
+  }, 120_000)
+
+  it('runs on a schema that already has it', async () => {
+    const full = new PGlite()
+    try {
+      await full.exec(SUPABASE_STUB)
+      await full.exec(SCHEMA)
+      await full.exec(MIGRATION_0029)
+    } finally {
+      await full.close()
+    }
+  }, 120_000)
+})
+
 /** auth.uid() the way Supabase defines it - the `sub` claim PostgREST sets on
  *  each request - so a test can act as one user and then another. Plus the
  *  grants Supabase gives `authenticated` on every table, so a refusal below is
@@ -1022,6 +1097,8 @@ describe('docs/migrations/0016_weekly_pay_payouts_earnings.sql', () => {
       await migrated.exec(MIGRATION_0027)
       await migrated.exec(MIGRATION_0028)
       await migrated.exec(MIGRATION_0028)
+      await migrated.exec(MIGRATION_0029)
+      await migrated.exec(MIGRATION_0029)
       // If the migration and schema.sql ever describe different tables, a
       // fresh project and an upgraded one would not be the same project.
       expect((await columns(migrated)).rows).toEqual((await columns(db)).rows)

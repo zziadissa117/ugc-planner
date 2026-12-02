@@ -209,6 +209,7 @@ const ROW_TYPE_NAMES = {
   batches: 'Batch',
   batch_marks: 'BatchMark',
   bottlenecks: 'Bottleneck',
+  warmup_marks: 'WarmupMark',
   bonus_tiers: 'BonusTier',
   bonus_claims: 'BonusClaim',
   time_estimates: 'TimeEstimate',

@@ -799,6 +799,27 @@ create table bottlenecks (
 
 create index on bottlenecks (user_id, created_at);
 
+-- One tick on a new account's warm-up checklist (/warmup). "Whenever I create
+-- an account it needs to be warmed directly": each new Instagram, TikTok or
+-- Facebook account gets the same dated steps (src/data/warmupChecklist.ts),
+-- and a tap on one writes a row here. Only ever added - un-ticking is a row
+-- with done false - so the latest row for an account's step is its state and
+-- two devices can never disagree about a row. It gates nothing: an account
+-- can be posted from on the day it is made.
+create table warmup_marks (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references auth.users(id) on delete cascade,
+  account_id  uuid not null references campaign_accounts(id) on delete cascade,
+  -- The step's key. Text, not an enum: the checklist can gain a step without
+  -- a migration, and a key the app no longer knows is simply not shown.
+  step        text not null check (char_length(step) between 1 and 40),
+  done        boolean not null,
+  made_at     timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+create index on warmup_marks (account_id, made_at);
+
 -- ---------------------------------------------------------------------------
 -- Row level security
 -- ---------------------------------------------------------------------------
@@ -827,6 +848,7 @@ alter table coach_notes        enable row level security;
 alter table batches            enable row level security;
 alter table batch_marks        enable row level security;
 alter table bottlenecks        enable row level security;
+alter table warmup_marks       enable row level security;
 alter table time_estimates     enable row level security;
 alter table user_settings      enable row level security;
 
@@ -837,7 +859,7 @@ begin
     'campaigns','campaign_accounts','campaign_documents','campaign_fields','campaign_angles','campaign_hooks',
     'campaign_rules','videos','video_posts','bonus_tiers','bonus_claims',
     'time_estimates','work_sessions','campaign_payouts','side_income','plan_blocks',
-    'trybe_videos','ideate_notes','batches','batch_marks','bottlenecks'
+    'trybe_videos','ideate_notes','batches','batch_marks','bottlenecks','warmup_marks'
   ]
   loop
     execute format(

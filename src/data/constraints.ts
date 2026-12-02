@@ -56,6 +56,7 @@ import {
   type Video,
   type VideoPost,
   type WarmupEvent,
+  type WarmupMark,
   type WorkSession,
 } from './schema'
 
@@ -612,6 +613,24 @@ export function assertBottleneck(row: Bottleneck): void {
   timestamp(t, 'updated_at', row.updated_at, { nullable: false })
 }
 
+/** The longest step key the SQL takes: `char_length(step) between 1 and 40`. */
+export const WARMUP_STEP_MAX_LENGTH = 40
+
+export function assertWarmupMark(row: WarmupMark): void {
+  const t: TableName = 'warmup_marks'
+  text(t, 'id', row.id, { nullable: false })
+  text(t, 'user_id', row.user_id, { nullable: false })
+  text(t, 'account_id', row.account_id, { nullable: false })
+  text(t, 'step', row.step, { nullable: false })
+  const length = Array.from(row.step).length
+  if (length < 1 || length > WARMUP_STEP_MAX_LENGTH) {
+    fail(t, 'step_check', `step must be 1 to ${WARMUP_STEP_MAX_LENGTH} characters, got ${length}`)
+  }
+  boolean(t, 'done', row.done)
+  timestamp(t, 'made_at', row.made_at, { nullable: false })
+  timestamp(t, 'updated_at', row.updated_at, { nullable: false })
+}
+
 /** Dispatch by table name. Used by the importer, which is handed arbitrary
  *  JSON and must not trust a single field of it. */
 const VALIDATORS = {
@@ -637,6 +656,7 @@ const VALIDATORS = {
   batches: assertBatch,
   batch_marks: assertBatchMark,
   bottlenecks: assertBottleneck,
+  warmup_marks: assertWarmupMark,
   bonus_tiers: assertBonusTier,
   bonus_claims: assertBonusClaim,
   time_estimates: assertTimeEstimate,

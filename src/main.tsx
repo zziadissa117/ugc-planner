@@ -24,6 +24,7 @@ import { Now } from './screens/Now'
 import { ScreenError } from './screens/ScreenError'
 import { Settings } from './screens/Settings'
 import { Posting } from './screens/Posting'
+import { Warmup } from './screens/Warmup'
 import { AuthProvider } from './sync'
 
 // Keeping an open copy up to date.
@@ -74,6 +75,7 @@ const screens = [
   { path: 'coach/:studentId', element: <CoachStudent /> },
   { path: 'hooks', element: <Hooks /> },
   { path: 'batch', element: <Batch /> },
+  { path: 'warmup', element: <Warmup /> },
   { path: 'money/history', element: <EarningsHistory /> },
   { path: 'settings', element: <Settings /> },
   { path: 'join/:code', element: <Join /> },

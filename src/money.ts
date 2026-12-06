@@ -287,6 +287,16 @@ export function sideIncomeUsdCents(entries: readonly { amount_cents: number; cur
   return entries.reduce((sum, e) => sum + (e.currency === 'CAD' ? toUsdCents(e.amount_cents) : e.amount_cents), 0)
 }
 
+/** The same with thousands grouped - "$1,650.00" - for the money dashboard,
+ *  where a month in the thousands is the headline. Integer arithmetic; the
+ *  grouping is only commas put into the whole dollars. */
+export function formatCentsGrouped(cents: number): string {
+  const sign = cents < 0 ? '-' : ''
+  const absolute = Math.abs(cents)
+  const dollars = String(Math.floor(absolute / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return `${sign}$${dollars}.${String(absolute % 100).padStart(2, '0')}`
+}
+
 /** Integer cents in, a readable figure out. The division happens at the edge,
  *  for display only - storage is always integer cents. */
 export function formatCents(cents: number): string {

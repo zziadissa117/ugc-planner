@@ -1,9 +1,9 @@
-import type { CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 
 import { ChevronRightIcon, PlatformGlyph, PlusIcon } from '../components/icons'
 import { CARD_CLASS, buttonClass } from '../components/styles'
-import { ScreenHeader, SectionLabel } from '../components/ui'
+import { Card, ScreenHeader, SectionLabel } from '../components/ui'
 import type { Campaign, CampaignAccount } from '../data'
 import { hasAccountsAdded } from '../data/accountsAdded'
 import { isTrybe } from '../data/campaignKind'
@@ -17,10 +17,13 @@ import {
   campaignsPaidOnResults,
   campaignsWithoutRate,
   formatCents,
+  formatCentsGrouped,
   hasMonthlyOverride,
   resultsTerms,
+  toCadCents,
   totalEarnings,
 } from '../money'
+import { SPRINGS, prefersReducedMotion, useSpring } from '../motion'
 
 /** Every campaign, as tiles, in the order he records them.
  *
@@ -206,12 +209,18 @@ function CampaignTile({
   )
 }
 
-/** What the campaigns pay, small, under the list.
+/** What the campaigns pay, under the list, as a small dashboard - "make it
+ *  cooler, like a dashboard-looking thing... more flamboyant and keep it very
+ *  professional."
  *
- *  Every active campaign, with the same rules as everywhere else (src/money.ts):
- *  a week is the deliverable's value x posts a week, a day a seventh of it,
- *  a month 30/7 of it - or his own month where he corrected one. A campaign
- *  with no rate is left out and named, because unknown is not zero. */
+ *  The headline is the signed contracts a month, rolling up when the screen
+ *  opens, with its rough CAD beside it; under it what finishing every post
+ *  pays a day and a week; then each campaign's share of the month as a bar.
+ *  The figures are the same as everywhere else (src/money.ts): a week is the
+ *  deliverable's value x posts a week, a day a seventh of it, a month 30/7 of
+ *  it - or his own month where he corrected one. A campaign with no figure is
+ *  left out and named, because unknown is not zero. Blue is the look here,
+ *  not a state: nothing on it is green, because nothing on it is posted. */
 function MoneySummary({
   campaigns,
   accounts,
@@ -222,14 +231,68 @@ function MoneySummary({
   const totals = totalEarnings(campaigns, accounts)
   const unrated = campaignsWithoutRate(campaigns, accounts)
   const onResults = campaignsPaidOnResults(campaigns)
+  // Each campaign with a month to its name, biggest first.
+  const shares = campaigns
+    .map((campaign) => ({ campaign, month: campaignEarnings(campaign, accounts)?.monthCents ?? 0 }))
+    .filter((share) => share.month > 0)
+    .sort((a, b) => b.month - a.month || a.campaign.name.localeCompare(b.campaign.name))
 
   return (
-    <div className="flex flex-col gap-3">
+    <section className="flex flex-col gap-3" aria-label="Money">
       <SectionLabel>Money</SectionLabel>
-      <dl className="flex flex-col gap-2.5">
-        <MoneyLine label="Finish all your posts" cents={totals.dayCents} per="a day" />
-        <MoneyLine label="Signed contracts" cents={totals.monthCents} per="a month" />
-      </dl>
+      <Card className="relative overflow-hidden">
+        {/* The deck's blue glow, behind the headline only. */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -right-20 -top-28 h-72 w-72 rounded-full bg-[radial-gradient(closest-side,rgba(101,133,245,0.32),rgba(29,64,194,0.12)_55%,transparent)]"
+        />
+        <div className="relative flex flex-col gap-6 p-5 sm:p-6">
+          <div>
+            <p className="kicker">Signed contracts</p>
+            <p className="numeric mt-3 font-bold leading-none text-text" style={{ fontSize: 'clamp(2.5rem, 12vw, 3.5rem)' }}>
+              <RollingCents cents={totals.monthCents} />{' '}
+              <span className="mt-3 block text-base font-normal leading-normal tracking-normal text-text-dim">
+                a month
+                <span className="text-state-later"> · ~{formatCentsGrouped(toCadCents(totals.monthCents))} CAD</span>
+              </span>
+            </p>
+          </div>
+
+          <dl className="grid grid-cols-2 gap-3">
+            <Stat label="Finish all your posts" cents={totals.dayCents} per="a day" />
+            <Stat label="Every week" cents={totals.weekCents} per="a week" />
+          </dl>
+
+          {shares.length > 0 ? (
+            <div className="flex flex-col gap-3 border-t border-rule pt-5">
+              <p className="label text-state-later">By campaign</p>
+              <ul aria-label="By campaign" className="flex flex-col gap-3.5">
+                {shares.map((share, index) => {
+                  const percent = totals.monthCents > 0 ? Math.round((share.month * 100) / totals.monthCents) : 0
+                  return (
+                    <li key={share.campaign.id} className="flex flex-col gap-1.5">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="min-w-0 truncate text-sm font-semibold text-text">{share.campaign.name}</span>
+                        <span className="numeric shrink-0 text-sm text-text-dim">
+                          {formatCentsGrouped(share.month)}
+                          <span className="ml-2 inline-block w-9 text-right text-state-later">{percent}%</span>
+                        </span>
+                      </div>
+                      <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+                        <div
+                          className="grow-x h-full rounded-full bg-[linear-gradient(90deg,#86A8FF_0%,#6585F5_45%,#1D40C2_100%)] shadow-[0_0_12px_rgba(101,133,245,0.45)]"
+                          style={{ width: `${Math.max(2, percent)}%`, '--i': index } as CSSProperties}
+                        />
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+      </Card>
+
       {unrated.length > 0 ? (
         <p className="meta text-state-later">
           {unrated.length === 1 ? `${unrated[0].name} has` : `${unrated.length} campaigns have`} no pay per video
@@ -250,17 +313,38 @@ function MoneySummary({
         Earnings history
         <ChevronRightIcon className="h-4 w-4 text-brand transition-transform duration-200 group-hover:translate-x-0.5" />
       </Link>
+    </section>
+  )
+}
+
+/** One figure under the headline: a small caption, the amount, its period. */
+function Stat({ label, cents, per }: { label: string; cents: number; per: string }) {
+  return (
+    <div className="flex min-w-0 flex-col justify-between gap-2 rounded-xl border border-edge bg-white/[0.025] px-4 py-3.5">
+      <dt className="label text-state-later">{label}</dt>
+      <dd className="numeric text-[1.375rem] font-semibold leading-none text-text">
+        <RollingCents cents={cents} />{' '}
+        <span className="mt-1.5 block text-sm font-normal leading-normal tracking-normal text-state-later">{per}</span>
+      </dd>
     </div>
   )
 }
 
-function MoneyLine({ label, cents, per }: { label: string; cents: number; per: string }) {
+/** An amount that rolls up from nothing when the screen opens, and to its new
+ *  value when it changes - once, on the settle spring, and not at all under
+ *  reduced motion. A screen reader gets the amount itself, never a number
+ *  mid-roll. */
+function RollingCents({ cents }: { cents: number }) {
+  const [target, setTarget] = useState(() => (prefersReducedMotion() ? cents : 0))
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setTarget(cents))
+    return () => cancelAnimationFrame(frame)
+  }, [cents])
+  const shown = Math.round(useSpring(target, SPRINGS.settle))
   return (
-    <div className="flex items-baseline justify-between gap-3">
-      <dt className="min-w-0 text-base text-text-dim">{label}</dt>
-      <dd className="numeric shrink-0 whitespace-nowrap text-lg font-semibold text-text">
-        {formatCents(cents)} <span className="text-sm font-normal text-state-later">{per}</span>
-      </dd>
-    </div>
+    <>
+      <span aria-hidden>{formatCentsGrouped(shown)}</span>
+      <span className="sr-only">{formatCentsGrouped(cents)}</span>
+    </>
   )
 }

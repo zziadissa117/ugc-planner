@@ -215,7 +215,7 @@ describe('the money at the bottom', () => {
     await tile('Inflow')
 
     expect(line('Finish all your posts')).toHaveTextContent('$55.00 a day')
-    expect(line('Signed contracts')).toHaveTextContent('$1650.00 a month')
+    expect(line('Signed contracts')).toHaveTextContent('$1,650.00 a month')
   })
 
   it('pays a deliverable once across platforms, and per platform only when the campaign says so', async () => {
@@ -237,7 +237,7 @@ describe('the money at the bottom', () => {
     await renderCampaigns()
     await tile('Inflow')
 
-    expect(line('Signed contracts')).toHaveTextContent('$2100.00 a month')
+    expect(line('Signed contracts')).toHaveTextContent('$2,100.00 a month')
     expect(line('Finish all your posts')).toHaveTextContent('$70.00 a day')
   })
 
@@ -259,6 +259,27 @@ describe('the money at the bottom', () => {
     await tile('Inflow')
 
     expect(line('Finish all your posts')).toHaveTextContent('$35.00 a day')
+  })
+
+  it('adds up a week, and gives the month in rough CAD beside it', async () => {
+    await makeCampaign({ name: 'Inflow', pay_per_video_cents: 3500, posts_per_week: 7 })
+    await renderCampaigns()
+    await tile('Inflow')
+
+    expect(line('Every week')).toHaveTextContent('$245.00 a week')
+    expect(line('Signed contracts')).toHaveTextContent(/~\$[\d,]+\.\d\d CAD/)
+  })
+
+  it("shows each campaign's share of the month, biggest first, and leaves out one with no figure", async () => {
+    // $35 x 7 a week is $1,050 a month; $10 x 7 is $300. Together $1,350.
+    await makeCampaign({ name: 'Small', pay_per_video_cents: 1000, posts_per_week: 7 })
+    await makeCampaign({ name: 'Big', pay_per_video_cents: 3500, posts_per_week: 7 })
+    await makeCampaign({ name: 'Mystery', pay_per_video_cents: null })
+    await renderCampaigns()
+    await tile('Big')
+
+    const rows = within(screen.getByRole('list', { name: 'By campaign' })).getAllByRole('listitem')
+    expect(rows.map((row) => row.textContent)).toEqual(['Big$1,050.0078%', 'Small$300.0022%'])
   })
 
   it('links to the earnings history', async () => {

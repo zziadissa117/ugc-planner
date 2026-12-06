@@ -220,6 +220,23 @@ body {
   animation-delay: calc(min(var(--i, 0), 12) * 38ms);
 }
 
+/* A bar that grows from its left end once, on the settle spring - the
+   money dashboard's campaign bars. Set --i to stagger. */
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.grow-x {
+  transform-origin: left center;
+  animation: grow-x var(--dur-settle) var(--ease-settle) both;
+  animation-delay: calc(min(var(--i, 0), 12) * 60ms + 120ms);
+}
+
 /* Every screen arrives rather than appearing - the same spring, once, on
    mount. Kept as its own name because the app shell keys on it. */
 .rise-in {
@@ -355,6 +372,7 @@ body {
   .rise-in,
   .cleared,
   .settle-in,
+  .grow-x,
   .pop-in,
   .draw-check .check-path {
     animation: none;

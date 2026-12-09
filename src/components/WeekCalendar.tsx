@@ -11,10 +11,18 @@
 // A thin red line with a dot at its left end crosses today's column at the
 // time it is now, the way a calendar app marks it ("a little red line that
 // shows me what hour we are at"). It moves every minute and is on the next
-// day's column the next day; before 6 am it is off the calendar.
+// day's column the next day; outside the hours shown it is off the calendar.
+//
+// On TODAY it is also his own calendar (`onTap`, MyWeek.tsx): an empty time
+// adds something of his there, one of his things opens to be changed, and a
+// session opens its colours. His things are solid, in the colour he gave
+// them, and sit beside anything on at the same time. While he places his week
+// in the quiz they are only faint shapes behind it, in nobody's way. `look`
+// is how he set it up: colours, the hours shown, the first day of the week.
 
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -22,14 +30,26 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 
-import type { PlanBlockKind } from '../data'
+import type { CalendarEvent, PlanBlockKind } from '../data'
+import {
+  USUAL_LOOK,
+  hasDay,
+  hoursShown,
+  inkOn,
+  isOn,
+  isoDay,
+  lanes,
+  shade,
+  weekOrder,
+  type CalendarDay,
+  type CalendarLook,
+} from '../data/calendar'
 import {
   IDEATE_RECOMMENDED,
   KIND_LABEL,
   RECORDING_DAYS,
   WEEKDAYS,
   WEEKDAYS_SHORT,
-  WEEK_ORDER,
   cannotMove,
   cannotPlace,
   clock,
@@ -44,19 +64,15 @@ import {
 import { TrashIcon } from './icons'
 import { HIGHLIGHT, R } from './roadmap'
 
-const FIRST = 6 * 60
-const LAST = 24 * 60
 /** A tap places on the half hour; a drag moves by the quarter hour. */
 const STEP = 30
 const SNAP = 15
-/** Pixels per half hour, and the room above 6 am so its label shows. */
+/** Pixels per half hour, and the room above the first hour so its label shows. */
 const ROW = 26
 const PAD = 10
-const SLOTS = Array.from({ length: (LAST - FIRST) / STEP }, (_, i) => FIRST + i * STEP)
-const HOUR_LINES = Array.from({ length: (LAST - FIRST) / 60 }, (_, i) => FIRST / 60 + i)
-const HEIGHT = PAD + ((LAST - FIRST) / STEP) * ROW + PAD
+/** The least a thing of his is drawn as, so a short one can still be tapped. */
+const SHORTEST = 18
 
-const top = (minute: number) => PAD + ((minute - FIRST) / STEP) * ROW
 const tall = (minutes: number) => (minutes / STEP) * ROW
 const AMBER = '#F0B860'
 
@@ -92,6 +108,16 @@ const BAND: Record<SegmentKind, CSSProperties> = {
       'repeating-linear-gradient(135deg, rgba(255,255,255,0.09) 0 5px, transparent 5px 11px), linear-gradient(180deg, #3654D4 0%, #233AA2 100%)',
   },
 }
+/** A part of a recording session in the colour he gave it, or the usual blue. */
+function bandStyle(kind: SegmentKind, color: string | undefined): CSSProperties {
+  if (!color) return { ...BAND[kind], color: '#ffffff' }
+  const fill = `linear-gradient(180deg, ${shade(color, 0.08)} 0%, ${shade(color, -0.1)} 100%)`
+  const ink = inkOn(color)
+  return {
+    background: kind === 'media_maxing' ? `repeating-linear-gradient(135deg, ${ink}1f 0 5px, transparent 5px 11px), ${fill}` : fill,
+    color: ink,
+  }
+}
 const BAND_NAME: Record<SegmentKind, string> = { trybe: 'Trybe', base: 'Base UGC', media_maxing: 'Media maxing' }
 const BAND_SHORT: Record<SegmentKind, string> = { trybe: 'Trybe', base: 'Base', media_maxing: 'Media' }
 
@@ -99,6 +125,17 @@ const SHELL: Record<PlanBlockKind, CSSProperties> = {
   record: { border: '1px solid rgba(255,255,255,0.22)', boxShadow: '0 8px 22px -10px rgba(72,108,245,0.95)' },
   ideate: { background: 'rgba(134,168,255,0.12)', border: '1px solid rgba(134,168,255,0.5)', boxShadow: `inset 3px 0 0 ${R.blue}` },
   backup: { background: 'rgba(255,255,255,0.03)', border: '1px dashed #4A4F5A' },
+}
+
+/** A session's frame, in the colour he gave it. A recording session's colour
+ *  is in its two bands, so its frame only loses the usual blue glow. */
+function shellStyle(kind: PlanBlockKind, colors: CalendarLook['colors']): CSSProperties {
+  if (kind === 'record') return colors.trybe || colors.base || colors.media_maxing ? { border: SHELL.record.border } : SHELL.record
+  const color = colors[kind]
+  if (!color) return SHELL[kind]
+  return kind === 'ideate'
+    ? { background: `${color}26`, border: `1px solid ${color}99`, boxShadow: `inset 3px 0 0 ${color}` }
+    : { background: `${color}14`, border: `1px dashed ${color}` }
 }
 
 const SWATCH: Record<PlanBlockKind, CSSProperties> = {
@@ -144,10 +181,17 @@ function useMinute(): Date {
 }
 
 /** Where the now line goes: today's stored weekday and the minute of the
- *  day, or null when it is before the calendar's first hour. */
-function nowMark(now: Date): { weekday: number; minute: number } | null {
+ *  day, or null when it is outside the hours shown. */
+function nowMark(now: Date, first: number, last: number): { weekday: number; minute: number } | null {
   const minute = now.getHours() * 60 + now.getMinutes()
-  return minute >= FIRST && minute < LAST ? { weekday: planWeekday(now), minute } : null
+  return minute >= first && minute < last ? { weekday: planWeekday(now), minute } : null
+}
+
+/** What a tap does on TODAY's calendar. */
+export interface CalendarTaps {
+  time: (weekday: number, minute: number) => void
+  event: (event: CalendarEvent) => void
+  block: (block: DraftBlock) => void
 }
 
 interface Dragging {
@@ -164,13 +208,42 @@ export function WeekCalendar({
   minutesPerDay,
   onChange,
   readOnly = false,
+  look = USUAL_LOOK,
+  events = [],
+  days,
+  onTap,
+  reveal,
 }: {
   blocks: DraftBlock[]
   minutesPerDay: number
   onChange?: (next: DraftBlock[]) => void
   readOnly?: boolean
+  look?: CalendarLook
+  /** His own things. */
+  events?: readonly CalendarEvent[]
+  /** The dates of the week shown. Without them it is any week: no dates, and
+   *  only his weekly things. */
+  days?: readonly CalendarDay[]
+  onTap?: CalendarTaps
+  /** Scrolls this minute into view, once for each new object. */
+  reveal?: { minute: number } | null
 }) {
   const editable = !readOnly && onChange !== undefined
+  const order = weekOrder(look.weekStart)
+  const ownOn = (weekday: number) => {
+    const day = days?.find((d) => d.weekday === weekday)
+    return events.filter((e) => (day ? isOn(e, day) : e.weekdays !== null && hasDay(e.weekdays, weekday)))
+  }
+  const shown = order.flatMap(ownOn)
+  // Placing his week, the usual hours are always there to place it in.
+  const { first, last } = hoursShown(
+    editable ? { from: Math.min(look.from, USUAL_LOOK.from), to: USUAL_LOOK.to } : look,
+    [...blocks, ...shown],
+  )
+  const top = (minute: number) => PAD + ((minute - first) / STEP) * ROW
+  const slots = Array.from({ length: (last - first) / STEP }, (_, i) => first + i * STEP)
+  const hourLines = Array.from({ length: (last - first) / 60 }, (_, i) => first / 60 + i)
+  const height = PAD + ((last - first) / STEP) * ROW + PAD
   const [placing, setPlacing] = useState<PlanBlockKind>('record')
   const [message, setMessage] = useState<string | null>(null)
   const [hover, setHover] = useState<{ weekday: number; minute: number } | null>(null)
@@ -189,28 +262,50 @@ export function WeekCalendar({
   // A block that has since been removed or replaced is no longer picked up.
   const picked = selected && blocks.includes(selected) ? selected : null
   const ideate = ideateMinutes(blocks)
-  const mark = nowMark(useMinute())
+  const now = useMinute()
+  // Only in the week that has today in it. Today's name is red at any hour;
+  // the line needs its hour to be one of those shown.
+  const today = !days || days.some((d) => d.date === isoDay(now)) ? planWeekday(now) : null
+  const mark = today === null ? null : nowMark(now, first, last)
 
-  // Opens on the part of the day that matters: an hour before his earliest
-  // block, or 9 am on an empty week - not on 6 am with the evening hidden.
+  // Opens on the part of the day that matters: an hour before the earliest
+  // thing on it, or 9 am on an empty week - not on 6 am with the evening hidden.
   // If the now line would be out of sight there, it opens on the now line
   // instead, an hour of the day above it.
   useEffect(() => {
     const box = scroller.current
     if (!box) return
-    const earliest = blocks.length > 0 ? Math.min(...blocks.map((b) => b.start_minute)) - 60 : 9 * 60
-    let target = Math.max(0, tall(earliest - FIRST))
+    const starts = [...blocks, ...shown].map((item) => item.start_minute)
+    const earliest = starts.length > 0 ? Math.min(...starts) - 60 : 9 * 60
+    let target = Math.max(0, tall(earliest - first))
     if (mark && box.clientHeight > 0) {
       // The sticky row of day names takes the top of the box; three rows'
       // room at the bottom keeps the line clear of it and of the edge.
       const line = top(mark.minute)
-      if (line < target + ROW || line > target + box.clientHeight - 3 * ROW) target = Math.max(0, tall(mark.minute - 60 - FIRST))
+      if (line < target + ROW || line > target + box.clientHeight - 3 * ROW) target = Math.max(0, tall(mark.minute - 60 - first))
     }
     box.scrollTop = target
     // Only when it first appears: scrolling under his finger as he places
     // blocks, or every minute as the line moves, would be its own bug.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Something earlier than the first hour adds rows above what he is looking
+  // at: the same hour stays where it was.
+  const firstBefore = useRef(first)
+  useLayoutEffect(() => {
+    if (scroller.current && firstBefore.current !== first) scroller.current.scrollTop += tall(firstBefore.current - first)
+    firstBefore.current = first
+  }, [first])
+
+  // What he just saved, when it is out of sight.
+  useEffect(() => {
+    const box = scroller.current
+    if (!box || !reveal) return
+    const at = top(reveal.minute)
+    if (at < box.scrollTop || at > box.scrollTop + box.clientHeight - 4 * ROW) box.scrollTop = Math.max(0, at - 2 * ROW)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reveal])
 
   // A picked-up block is put down by a tap anywhere else, or Escape.
   useEffect(() => {
@@ -265,13 +360,16 @@ export function WeekCalendar({
   }
 
   function tapSlot(weekday: number, minute: number) {
-    if (!editable) return
+    if (!editable) {
+      onTap?.time(weekday, minute)
+      return
+    }
     if (picked) {
       if (picked.weekday !== weekday) {
         setMessage(`A block moves along its own day - tap a time on ${WEEKDAYS[picked.weekday]}.`)
         return
       }
-      move(picked, Math.min(minute, LAST - picked.duration_minutes))
+      move(picked, Math.min(minute, last - picked.duration_minutes))
       setSelected(null)
       return
     }
@@ -287,7 +385,7 @@ export function WeekCalendar({
     if (!d || !box) return
     const dy = pointerY.current - d.startY + (box.scrollTop - d.startScroll)
     const raw = d.block.start_minute + (dy / ROW) * STEP
-    const minute = Math.min(LAST - d.block.duration_minutes, Math.max(FIRST, Math.round(raw / SNAP) * SNAP))
+    const minute = Math.min(last - d.block.duration_minutes, Math.max(first, Math.round(raw / SNAP) * SNAP))
     if (minute === d.minute && d.moved) return
     d.minute = minute
     setDrag({ block: d.block, minute, why: minute === d.block.start_minute ? null : cannotMove(latest.current, d.block, minute) })
@@ -367,7 +465,10 @@ export function WeekCalendar({
       justDragged.current = false
       return
     }
-    if (!editable) return
+    if (!editable) {
+      onTap?.block(block)
+      return
+    }
     setMessage(null)
     setSelected((current) => (current === block ? null : block))
   }
@@ -377,7 +478,7 @@ export function WeekCalendar({
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
       event.preventDefault()
       const start = block.start_minute + (event.key === 'ArrowUp' ? -SNAP : SNAP)
-      if (start >= FIRST && start + block.duration_minutes <= LAST) move(block, start)
+      if (start >= first && start + block.duration_minutes <= last) move(block, start)
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault()
       remove(block)
@@ -387,15 +488,16 @@ export function WeekCalendar({
   // What would land where the pointer is: the block he is placing, or the
   // picked-up one moved there. Mouse only - a finger has no hover.
   const ghost = (() => {
-    if (!editable || !hover || drag) return null
+    if (!hover || drag) return null
+    if (!editable) return onTap ? { weekday: hover.weekday, start: hover.minute, duration: Math.min(60, last - hover.minute), why: null } : null
     if (picked) {
       if (picked.weekday !== hover.weekday) return null
-      const start = Math.min(hover.minute, LAST - picked.duration_minutes)
+      const start = Math.min(hover.minute, last - picked.duration_minutes)
       if (start === picked.start_minute) return null
-      return { weekday: hover.weekday, start, kind: picked.kind, duration: picked.duration_minutes, why: cannotMove(blocks, picked, start) }
+      return { weekday: hover.weekday, start, duration: picked.duration_minutes, why: cannotMove(blocks, picked, start) }
     }
     const block: DraftBlock = { kind: placing, weekday: hover.weekday, start_minute: hover.minute, duration_minutes: durationFor(placing, minutesPerDay) }
-    return { weekday: hover.weekday, start: hover.minute, kind: placing, duration: block.duration_minutes, why: cannotPlace(blocks, block) }
+    return { weekday: hover.weekday, start: hover.minute, duration: block.duration_minutes, why: cannotPlace(blocks, block) }
   })()
 
   const hint =
@@ -519,31 +621,44 @@ export function WeekCalendar({
           style={{ background: 'rgba(13,15,20,0.9)', borderBottom: `1px solid ${R.edge}` }}
         >
           <span />
-          {WEEK_ORDER.map((weekday) => {
+          {order.map((weekday) => {
             const kinds = new Set(blocks.filter((b) => b.weekday === weekday).map((b) => b.kind))
+            const date = days?.find((d) => d.weekday === weekday)?.date
+            const { trybe = R.blue, ideate: ideateColor = R.blue, backup = R.dim } = look.colors
+            // Two dots of his own at most: a phone's column fits no more.
+            const ownColors = editable ? [] : [...new Set(ownOn(weekday).map((e) => e.color))].slice(0, 2)
             return (
-              <span key={weekday} aria-current={mark?.weekday === weekday ? 'date' : undefined} className="flex flex-col items-center gap-1.5 pb-2.5 pt-3">
+              <span key={weekday} aria-current={today === weekday ? 'date' : undefined} className="flex flex-col items-center gap-1.5 pb-2.5 pt-3">
                 <span
                   className="text-[10.5px] font-bold uppercase tracking-[0.14em] sm:text-[11px] sm:tracking-[0.18em]"
                   // Today in the now line's red, the way a calendar marks it.
-                  style={{ color: mark?.weekday === weekday ? 'var(--color-state-blocked)' : kinds.size > 0 ? R.title : R.dim }}
+                  style={{ color: today === weekday ? 'var(--color-state-blocked)' : kinds.size > 0 ? R.title : R.dim }}
                 >
                   {WEEKDAYS_SHORT[weekday]}
                 </span>
-                {/* The day at a glance: filled for recording, a ring for ideating. */}
+                {date ? (
+                  <span className="-mt-1 text-[14px] font-semibold leading-none tabular-nums" style={{ color: today === weekday ? 'var(--color-state-blocked)' : R.body }}>
+                    {Number(date.slice(8))}
+                  </span>
+                ) : null}
+                {/* The day at a glance: filled for recording, a ring for
+                    ideating, and his own things in their own colours. */}
                 <span aria-hidden className="flex h-1.5 items-center gap-1">
-                  {kinds.has('record') ? <span className="size-1.5 rounded-full" style={{ background: R.blue, boxShadow: '0 0 8px rgba(134,168,255,0.8)' }} /> : null}
-                  {kinds.has('ideate') ? <span className="size-1.5 rounded-full" style={{ boxShadow: `inset 0 0 0 1.25px ${R.blue}` }} /> : null}
-                  {kinds.has('backup') ? <span className="size-1.5 rounded-full" style={{ boxShadow: `inset 0 0 0 1.25px ${R.dim}` }} /> : null}
+                  {kinds.has('record') ? <span className="size-1.5 rounded-full" style={{ background: trybe, boxShadow: `0 0 8px ${trybe}cc` }} /> : null}
+                  {kinds.has('ideate') ? <span className="size-1.5 rounded-full" style={{ boxShadow: `inset 0 0 0 1.25px ${ideateColor}` }} /> : null}
+                  {kinds.has('backup') ? <span className="size-1.5 rounded-full" style={{ boxShadow: `inset 0 0 0 1.25px ${backup}` }} /> : null}
+                  {ownColors.map((color) => (
+                    <span key={color} className="size-1.5 rounded-full" style={{ background: color }} />
+                  ))}
                 </span>
               </span>
             )
           })}
         </div>
 
-        <div className="grid grid-cols-[2.25rem_repeat(7,minmax(0,1fr))] sm:grid-cols-[3.25rem_repeat(7,minmax(0,1fr))]" style={{ height: HEIGHT }}>
+        <div className="grid grid-cols-[2.25rem_repeat(7,minmax(0,1fr))] sm:grid-cols-[3.25rem_repeat(7,minmax(0,1fr))]" style={{ height }}>
           <div aria-hidden className="relative">
-            {HOUR_LINES.map((h) => (
+            {hourLines.map((h) => (
               <span
                 key={h}
                 className="absolute right-1 text-[9px] font-medium leading-none tabular-nums sm:right-2.5 sm:text-[10.5px]"
@@ -554,8 +669,17 @@ export function WeekCalendar({
             ))}
           </div>
 
-          {WEEK_ORDER.map((weekday, column) => {
-            const own = blocks.filter((b) => b.weekday === weekday && b.start_minute >= FIRST)
+          {order.map((weekday, column) => {
+            const own = blocks.filter((b) => b.weekday === weekday)
+            const his = ownOn(weekday)
+            // Placing his week, a session has the column to itself.
+            const beside = editable ? null : lanes<DraftBlock | CalendarEvent>([...own, ...his])
+            const sides = (item: DraftBlock | CalendarEvent): CSSProperties => {
+              const at = beside?.get(item)
+              if (!at || at.of === 1) return {}
+              const gap = at.of > 2 ? 1 : 2
+              return { left: `calc(${(at.lane / at.of) * 100}% + ${gap}px)`, right: `calc(${((at.of - at.lane - 1) / at.of) * 100}% + ${gap}px)` }
+            }
             const lit = picked?.weekday === weekday || drag?.block.weekday === weekday
             return (
               <div
@@ -572,23 +696,47 @@ export function WeekCalendar({
                 }}
               >
                 <div style={{ paddingTop: PAD }}>
-                  {SLOTS.map((minute) => (
+                  {slots.map((minute) => (
                     <button
                       key={minute}
                       type="button"
-                      disabled={!editable}
-                      aria-label={`${WEEKDAYS_SHORT[weekday]} ${clock(minute)}`}
+                      disabled={!editable && !onTap}
+                      aria-label={`${onTap ? 'Add on ' : ''}${WEEKDAYS_SHORT[weekday]} ${clock(minute)}`}
                       onClick={() => tapSlot(weekday, minute)}
                       onPointerEnter={(event) => {
                         if (event.pointerType === 'mouse') setHover({ weekday, minute })
                       }}
-                      onFocus={() => setHover({ weekday, minute })}
+                      onFocus={(event) => {
+                        // On TODAY a closed form hands focus back to the time
+                        // he tapped; only the keyboard needs to see it there.
+                        if (editable || event.currentTarget.matches(':focus-visible')) setHover({ weekday, minute })
+                      }}
                       onBlur={() => setHover(null)}
                       style={{ height: ROW }}
                       className="block w-full focus-visible:outline-none"
                     />
                   ))}
                 </div>
+
+                {editable
+                  ? his.map((event) => (
+                      <div
+                        key={event.id}
+                        aria-hidden
+                        data-own-behind
+                        className="pointer-events-none absolute inset-x-[2px] z-[1] overflow-hidden rounded-[9px] px-1 py-0.5 text-[9.5px] font-semibold leading-tight opacity-45 sm:inset-x-[3px]"
+                        style={{
+                          top: top(event.start_minute) + 1,
+                          height: Math.max(SHORTEST, tall(event.duration_minutes) - 2),
+                          background: `${event.color}40`,
+                          boxShadow: `inset 2px 0 0 ${event.color}`,
+                          color: R.title,
+                        }}
+                      >
+                        {event.title}
+                      </div>
+                    ))
+                  : null}
 
                 {ghost && ghost.weekday === weekday ? (
                   <div
@@ -654,13 +802,13 @@ export function WeekCalendar({
                   const start = inAir ? drag.minute : block.start_minute
                   const isPicked = picked === block
                   const ring = inAir && drag.why ? `0 0 0 2px ${AMBER}` : isPicked ? `0 0 0 2px ${R.title}` : null
-                  const shell = SHELL[block.kind]
+                  const shell = shellStyle(block.kind, look.colors)
                   return (
                     <button
                       key={`block-${index}`}
                       type="button"
-                      disabled={!editable}
-                      aria-label={`${WEEKDAYS_SHORT[weekday]} ${clock(block.start_minute)} ${KIND_LABEL[block.kind]}${editable ? ' - drag to move, tap for remove' : ''}`}
+                      disabled={!editable && !onTap}
+                      aria-label={`${WEEKDAYS_SHORT[weekday]} ${clock(block.start_minute)} ${KIND_LABEL[block.kind]}${editable ? ' - drag to move, tap for remove' : onTap ? ' - change its color' : ''}`}
                       aria-pressed={editable ? isPicked : undefined}
                       onPointerDown={(event) => onPointerDown(event, block)}
                       onPointerMove={onPointerMove}
@@ -673,6 +821,7 @@ export function WeekCalendar({
                       } ${editable && !inAir ? 'cursor-grab transition-[filter,box-shadow,scale] duration-150 hover:brightness-110' : ''} pop-in`}
                       style={{
                         ...shell,
+                        ...sides(block),
                         top: top(start) + 1,
                         height: tall(block.duration_minutes) - 2,
                         touchAction: editable ? 'none' : undefined,
@@ -681,10 +830,36 @@ export function WeekCalendar({
                         boxShadow: [ring, inAir ? '0 22px 44px -14px rgba(0,0,0,0.9)' : null, shell.boxShadow].filter(Boolean).join(', ') || undefined,
                       }}
                     >
-                      <BlockFace block={block} start={start} blocks={blocks} />
+                      <BlockFace block={block} start={start} blocks={blocks} colors={look.colors} />
                     </button>
                   )
                 })}
+
+                {editable
+                  ? null
+                  : his.map((event) => {
+                      const size = Math.max(SHORTEST, tall(event.duration_minutes) - 2)
+                      return (
+                        <button
+                          key={event.id}
+                          type="button"
+                          disabled={!onTap}
+                          aria-label={`${WEEKDAYS_SHORT[weekday]} ${clock(event.start_minute)} ${event.title}${onTap ? ' - change it' : ''}`}
+                          onClick={() => onTap?.event(event)}
+                          className="pop-in @container absolute inset-x-[2px] z-10 flex select-none flex-col items-stretch justify-start overflow-clip rounded-[9px] text-left transition-[filter] duration-150 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#86A8FF] sm:inset-x-[3px]"
+                          style={{
+                            ...sides(event),
+                            top: top(event.start_minute) + 1,
+                            height: size,
+                            background: `linear-gradient(180deg, ${shade(event.color, 0.07)} 0%, ${shade(event.color, -0.07)} 100%)`,
+                            border: '1px solid rgba(255,255,255,0.2)',
+                            color: inkOn(event.color),
+                          }}
+                        >
+                          <EventFace event={event} height={size} stickAt={days ? 68 : 48} />
+                        </button>
+                      )
+                    })}
               </div>
             )
           })}
@@ -696,7 +871,17 @@ export function WeekCalendar({
 
 /** What a block says: its time, and for a recording session its two parts as
  *  bands - Trybe first - with full names when the column is wide enough. */
-function BlockFace({ block, start, blocks }: { block: DraftBlock; start: number; blocks: readonly DraftBlock[] }) {
+function BlockFace({
+  block,
+  start,
+  blocks,
+  colors,
+}: {
+  block: DraftBlock
+  start: number
+  blocks: readonly DraftBlock[]
+  colors: CalendarLook['colors']
+}) {
   const end = start + block.duration_minutes
   const time = (
     <>
@@ -712,10 +897,11 @@ function BlockFace({ block, start, blocks }: { block: DraftBlock; start: number;
           <span
             key={segment.kind}
             className="flex min-h-0 flex-col overflow-hidden px-[3px] py-1 tracking-tight @min-[76px]:px-2 @min-[76px]:tracking-normal"
-            style={{ ...BAND[segment.kind], flex: segment.duration_minutes, borderTop: i > 0 ? '1px solid rgba(255,255,255,0.25)' : undefined }}
+            style={{ ...bandStyle(segment.kind, colors[segment.kind]), flex: segment.duration_minutes, borderTop: i > 0 ? '1px solid rgba(255,255,255,0.25)' : undefined }}
           >
-            {i === 0 ? <span className="block truncate text-[9.5px] font-bold leading-tight tabular-nums text-white @min-[76px]:text-[11px]">{time}</span> : null}
-            <span className="block truncate text-[9.5px] font-semibold leading-tight text-white/90 @min-[76px]:text-[10.5px]">
+            <Sideways>{BAND_SHORT[segment.kind]}</Sideways>
+            {i === 0 ? <span className="block truncate text-[9.5px] font-bold leading-tight tabular-nums @max-[30px]:hidden @min-[76px]:text-[11px]">{time}</span> : null}
+            <span className="block truncate text-[9.5px] font-semibold leading-tight opacity-90 @max-[30px]:hidden @min-[76px]:text-[10.5px]">
               <span className="@min-[76px]:hidden">{BAND_SHORT[segment.kind]}</span>
               <span className="hidden @min-[76px]:inline">
                 {hours(segment.duration_minutes)} {BAND_NAME[segment.kind]}
@@ -729,12 +915,52 @@ function BlockFace({ block, start, blocks }: { block: DraftBlock; start: number;
 
   return (
     <span className="flex h-full flex-col px-[3px] py-1 tracking-tight @min-[76px]:px-2 @min-[76px]:tracking-normal">
-      <span className="block truncate text-[9.5px] font-bold leading-tight @min-[76px]:text-[11px]" style={{ color: block.kind === 'ideate' ? R.title : R.body }}>
+      <Sideways>{block.kind === 'ideate' ? 'Ideate' : 'Backup'}</Sideways>
+      <span className="block truncate text-[9.5px] font-bold leading-tight @max-[30px]:hidden @min-[76px]:text-[11px]" style={{ color: block.kind === 'ideate' ? R.title : R.body }}>
         {block.kind === 'ideate' ? 'Ideate' : 'Backup'}
       </span>
-      <span className="block truncate text-[9.5px] leading-tight tabular-nums @min-[76px]:text-[10.5px]" style={{ color: block.kind === 'ideate' ? R.body : R.dim }}>
+      <span className="block truncate text-[9.5px] leading-tight tabular-nums @max-[30px]:hidden @min-[76px]:text-[10.5px]" style={{ color: block.kind === 'ideate' ? R.body : R.dim }}>
         {time}
       </span>
+    </span>
+  )
+}
+
+/** A name turned on its side, for a block sharing a phone's column: half of
+ *  one fits a letter and a dot across, but the whole name down. */
+function Sideways({ children }: { children: string }) {
+  return (
+    <span aria-hidden className="mx-auto hidden max-h-full overflow-hidden whitespace-nowrap text-[10px] font-bold leading-none [writing-mode:vertical-rl] @max-[30px]:block">
+      {children}
+    </span>
+  )
+}
+
+/** What one of his own things says: its name, over as many lines as fit, and
+ *  its time when there is room under it. Scrolled past the top of a long one,
+ *  the name stays in sight under the day names. */
+function EventFace({ event, height, stickAt }: { event: CalendarEvent; height: number; stickAt: number }) {
+  const end = event.start_minute + event.duration_minutes
+  // 12px a line, less the padding, and a line kept for the time.
+  const lines = Math.max(1, Math.floor((height - 6) / 12) - 1)
+  return (
+    <span
+      className={`sticky flex max-h-full flex-col px-[3px] tracking-tight @min-[76px]:px-2 @min-[76px]:tracking-normal ${height < 24 ? 'py-px' : 'py-1'}`}
+      style={{ top: stickAt }}
+    >
+      <Sideways>{event.title}</Sideways>
+      <span
+        className="shrink-0 overflow-hidden hyphens-auto text-[9.5px] font-bold leading-[12px] [-webkit-box-orient:vertical] [display:-webkit-box] [overflow-wrap:anywhere] @max-[30px]:hidden @min-[76px]:text-[11px]"
+        style={{ WebkitLineClamp: lines }}
+      >
+        {event.title}
+      </span>
+      {height >= 34 ? (
+        <span className="block truncate text-[9.5px] leading-[12px] tabular-nums opacity-85 @max-[30px]:hidden @min-[76px]:text-[10.5px]">
+          <span className="@min-[76px]:hidden">{tinyClock(event.start_minute)}</span>
+          <span className="hidden @min-[76px]:inline">{span(event.start_minute, end)}</span>
+        </span>
+      ) : null}
     </span>
   )
 }

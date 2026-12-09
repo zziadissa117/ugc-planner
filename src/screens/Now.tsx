@@ -1,7 +1,9 @@
 // TODAY - the home screen, in the order he asked for:
 //
 //   1. My week        - the week he placed in the quiz, as a calendar, "on
-//                       top of everything", a red line at the time it is now
+//                       top of everything", a red line at the time it is
+//                       now, and his own things on it in his own colours
+//                       (MyWeek.tsx)
 //   2. Going out      - by campaign, the videos out or scheduled today (or
 //                       this week) against what it owes, read only
 //                       (GoingOut.tsx)
@@ -26,13 +28,14 @@ import { Bottlenecks } from '../components/Bottlenecks'
 import { CampaignNotes } from '../components/CampaignNotes'
 import { GoingOut } from '../components/GoingOut'
 import { SparkIcon } from '../components/icons'
+import { MyWeek } from '../components/MyWeek'
 import { TrybeTimer, WarmupCountdown } from '../components/TodayTimers'
 import { WarmupLine } from '../components/WarmupLine'
-import { WeekCalendar } from '../components/WeekCalendar'
 import { Card, ScreenHeader, SectionLabel, StateDot } from '../components/ui'
 import { buttonClass } from '../components/styles'
 import type { PlanBlock } from '../data'
 import { localToday } from '../data'
+import { lookFrom } from '../data/calendar'
 import { useData } from '../data/useData'
 import { useLoaded } from '../data/useLoaded'
 import {
@@ -87,13 +90,18 @@ export function Now() {
     return () => setOnScreen(false)
   }, [setOnScreen])
 
-  const [snapshot] = useLoaded(async () => {
-    const [blocks, settings] = await Promise.all([data.listPlanBlocks(), data.getUserSettings()])
-    return { blocks, settings }
+  const [snapshot, reload] = useLoaded(async () => {
+    const [blocks, settings, events, choices] = await Promise.all([
+      data.listPlanBlocks(),
+      data.getUserSettings(),
+      data.listCalendarEvents(),
+      data.listCalendarChoices(),
+    ])
+    return { blocks, settings, events, look: lookFrom(choices) }
   }, [data, day])
 
   if (!snapshot) return null
-  const { blocks, settings } = snapshot
+  const { blocks, settings, events, look } = snapshot
 
   const sessions = sessionsToday(blocks, now)
   const recordingNow = sessions.some((s) => s.state === 'now' && s.block.kind === 'record')
@@ -107,18 +115,7 @@ export function Now() {
       {/* At the top, at his request: what is holding him back. */}
       <Bottlenecks />
 
-      <section className="flex flex-col gap-3" aria-label="My week">
-        <SectionLabel
-          trailing={
-            <Link to="/start" className="text-brand transition-colors duration-200 hover:text-text">
-              Edit my week
-            </Link>
-          }
-        >
-          My week
-        </SectionLabel>
-        <WeekCalendar blocks={blocks} minutesPerDay={minutesPerDay} readOnly />
-      </section>
+      <MyWeek blocks={blocks} minutesPerDay={minutesPerDay} events={events} look={look} now={now} onSaved={reload} />
 
       {/* The batch sits right on top of Going out, one line tall. */}
       <div className="flex flex-col gap-3">

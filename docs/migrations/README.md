@@ -93,6 +93,11 @@ API answering 200 for it).
 applied on 2026-12-08 by the owner in the SQL editor, before the build that
 offers them shipped (a campaign pushed with a kind the server does not know is
 refused); checked afterwards (the enum has all four values).
+0033 (`calendar`: calendar_events, calendar_choices - his own things on TODAY's
+calendar, and its colours, hours and first day) is written but NOT yet applied
+to the live project. Both tables are in `MAY_BE_MISSING_ON_SERVER`, so the
+build can ship first: until it is applied, what people add stays on the device
+they added it on and goes up by itself afterwards.
 0024, 0025 and 0026 are live (checked 2026-11-30: trybe_videos, coach_notes
 and postiz_posts answer), whatever the lines below say.
 0026 (`postiz_posts`: postiz_posts, postiz_state - what the planner read from each

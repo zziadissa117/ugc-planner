@@ -36,8 +36,10 @@ import {
   cardStyle,
 } from '../components/roadmap'
 import { WeekCalendar } from '../components/WeekCalendar'
+import { lookFrom } from '../data/calendar'
 import { DATA_CHANGED_EVENT } from '../data/changed'
 import { useData } from '../data/useData'
+import { useLoaded } from '../data/useLoaded'
 import {
   MINUTES_PER_DAY_OPTIONS,
   RECOMMENDED_MINUTES,
@@ -109,6 +111,13 @@ export function Start() {
   const [signInOnly, setSignInOnly] = useState(false)
   const [changingEmail, setChangingEmail] = useState(false)
   const [invite] = useState(readInvite)
+
+  // Changing his week later: his calendar as he set it up, with his own
+  // weekly things behind it, so he can see what he is placing around.
+  const [mine] = useLoaded(async () => {
+    const [events, choices] = await Promise.all([data.listCalendarEvents(), data.listCalendarChoices()])
+    return { events, look: lookFrom(choices) }
+  }, [data])
 
   // Editing an existing plan starts from it - and a quiz finished before an
   // account was made, from that, rather than from nothing.
@@ -326,7 +335,7 @@ export function Start() {
               title="Place your week"
               lead="Your three recording sessions at the time you reserve for them. Then 2 to 4 hours of ideating on days you don't record, and a backup day if you want one."
             />
-            <WeekCalendar blocks={blocks} minutesPerDay={minutes} onChange={setBlocks} />
+            <WeekCalendar blocks={blocks} minutesPerDay={minutes} onChange={setBlocks} look={mine?.look} events={mine?.events} />
             {problems.length > 0 ? (
               <ul className="flex flex-col gap-2">
                 {problems.map((p) => (
@@ -382,7 +391,7 @@ export function Start() {
               title="Your week"
               lead={`${hours(minutes)} a recording day · ${hours(ideateMinutes(blocks))} of ideating · ${timezone.replace(/_/g, ' ')}`}
             />
-            <WeekCalendar blocks={blocks} minutesPerDay={minutes} readOnly />
+            <WeekCalendar blocks={blocks} minutesPerDay={minutes} readOnly look={mine?.look} />
             {/* The deck's rows: dark bars, a blue number, bold white name, grey text. */}
             <ol className="flex flex-col gap-2">
               {sortByWeek(blocks).map((b, i) => (

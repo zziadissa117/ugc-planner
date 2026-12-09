@@ -32,6 +32,7 @@ import MIGRATION_0029 from '../../docs/migrations/0029_warmup_marks.sql?raw'
 import MIGRATION_0030 from '../../docs/migrations/0030_pay_models.sql?raw'
 import MIGRATION_0031 from '../../docs/migrations/0031_campaign_kind.sql?raw'
 import MIGRATION_0032 from '../../docs/migrations/0032_base_and_retainer.sql?raw'
+import MIGRATION_0033 from '../../docs/migrations/0033_calendar.sql?raw'
 import SCHEMA_BEFORE_0016 from '../../docs/migrations/fixtures/schema.before-0016.sql?raw'
 
 /** The pieces Supabase supplies that plain Postgres does not. */
@@ -81,6 +82,8 @@ describe('docs/schema.sql', () => {
       'bonus_claims',
       'bonus_tiers',
       'bottlenecks',
+      'calendar_choices',
+      'calendar_events',
       'campaign_accounts',
       'campaign_angles',
       'campaign_documents',
@@ -137,7 +140,7 @@ describe('docs/schema.sql', () => {
        join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity`,
     )
-    expect(rls.rows).toHaveLength(27)
+    expect(rls.rows).toHaveLength(29)
   })
 
   it.each(['phase_events', 'warmup_events', 'earnings_events'])(
@@ -923,6 +926,32 @@ describe('docs/migrations/0032_base_and_retainer.sql', () => {
   }, 120_000)
 })
 
+describe('calendar_events and calendar_choices', () => {
+  it('take a weekly thing or a dated one, never both or neither, ending by midnight', async () => {
+    const insert = (values: string) =>
+      db.exec(`insert into calendar_events (user_id, title, color, weekdays, on_date, start_minute, duration_minutes) values ('${USER}', ${values})`)
+    await insert(`'Gym', '#2c9c5c', 33, null, 1140, 90`)
+    await insert(`'Dentist', '#e2559b', null, '2026-12-17', 840, 60`)
+    await insert(`'Late', '#e2559b', 127, null, 1380, 60`)
+    await expect(insert(`'Both', '#e2559b', 1, '2026-12-17', 840, 60`)).rejects.toThrow(/calendar_event_when/)
+    await expect(insert(`'Neither', '#e2559b', null, null, 840, 60`)).rejects.toThrow(/calendar_event_when/)
+    await expect(insert(`'Past midnight', '#e2559b', 1, null, 1380, 61`)).rejects.toThrow(/midnight/)
+    await expect(insert(`'Bad color', 'pink', 1, null, 840, 60`)).rejects.toThrow()
+    await expect(insert(`'', '#e2559b', 1, null, 840, 60`)).rejects.toThrow()
+    await expect(insert(`'No day', '#e2559b', 0, null, 840, 60`)).rejects.toThrow()
+  })
+
+  it('keep a choice and its way back to usual', async () => {
+    await db.exec(`insert into calendar_choices (user_id, name, value) values ('${USER}', 'color_trybe', '#e2559b'), ('${USER}', 'color_trybe', null)`)
+    await expect(db.exec(`insert into calendar_choices (user_id, name, value) values ('${USER}', '', 'x')`)).rejects.toThrow()
+  })
+
+  it('are owner-only, like every other table', async () => {
+    await expectOwnerOnly(db, 'calendar_events')
+    await expectOwnerOnly(db, 'calendar_choices')
+  })
+})
+
 /** auth.uid() the way Supabase defines it - the `sub` claim PostgREST sets on
  *  each request - so a test can act as one user and then another. Plus the
  *  grants Supabase gives `authenticated` on every table, so a refusal below is
@@ -1212,6 +1241,8 @@ describe('docs/migrations/0016_weekly_pay_payouts_earnings.sql', () => {
       await migrated.exec(MIGRATION_0031)
       await migrated.exec(MIGRATION_0032)
       await migrated.exec(MIGRATION_0032)
+      await migrated.exec(MIGRATION_0033)
+      await migrated.exec(MIGRATION_0033)
       // If the migration and schema.sql ever describe different tables, a
       // fresh project and an upgraded one would not be the same project.
       expect((await columns(migrated)).rows).toEqual((await columns(db)).rows)

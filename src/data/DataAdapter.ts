@@ -57,9 +57,18 @@ import type {
   VideoPost,
   WarmupEvent,
   WarmupMark,
+  CalendarChoice,
+  CalendarEvent,
   WorkSession,
 } from './schema'
 import type { WarmupMarkKey } from './warmupChecklist'
+
+/** One of his own things as the form hands it over: every week on `weekdays`,
+ *  or once on `on_date`, never both. */
+export type CalendarEventInput = Pick<
+  CalendarEvent,
+  'title' | 'color' | 'weekdays' | 'on_date' | 'start_minute' | 'duration_minutes'
+> & { id?: string }
 
 /** A complete, portable copy of every table. This is the backup of record:
  *  browsers block downloads in some contexts, so it is rendered into a
@@ -93,6 +102,8 @@ export interface BackupSnapshot {
   batch_marks: BatchMark[]
   bottlenecks: Bottleneck[]
   warmup_marks: WarmupMark[]
+  calendar_events: CalendarEvent[]
+  calendar_choices: CalendarChoice[]
   bonus_tiers: BonusTier[]
   bonus_claims: BonusClaim[]
   time_estimates: TimeEstimate[]
@@ -425,6 +436,22 @@ export interface DataAdapter {
    *  un-ticks it. 'skipped' is the one key that is not a step: the account is
    *  not new, and is left off the list. */
   markWarmupStep(input: { account_id: string; step: WarmupMarkKey; done: boolean }): Promise<WarmupMark>
+
+  // --- His calendar -------------------------------------------------------------
+  //
+  // What he put on TODAY's calendar himself, and how he set it up
+  // (src/data/calendar.ts). Never part of the plan: nothing is counted from it.
+
+  /** His own things, less the ones he removed, by start time. */
+  listCalendarEvents(): Promise<CalendarEvent[]>
+  /** Adds one, or - with an `id` - changes it. */
+  saveCalendarEvent(input: CalendarEventInput): Promise<CalendarEvent>
+  /** Takes one off the calendar. The row is kept, dated. */
+  removeCalendarEvent(id: string): Promise<void>
+  /** Every choice he has made, oldest first: the latest for a name counts. */
+  listCalendarChoices(): Promise<CalendarChoice[]>
+  /** Writes a row for each choice given. Null puts one back to usual. */
+  chooseCalendar(choices: Readonly<Record<string, string | null>>): Promise<void>
 
   // --- Ideate notes -----------------------------------------------------------
   //

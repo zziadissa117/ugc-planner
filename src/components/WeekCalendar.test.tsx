@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { CalendarEvent } from '../data'
+import { USUAL_LOOK } from '../data/calendar'
 import type { DraftBlock } from '../data/weeklyPlan'
 import { WeekCalendar } from './WeekCalendar'
 
@@ -96,6 +98,44 @@ describe('the week calendar', () => {
       ['ideate', 1, 600],
     ])
     expect(screen.getByText('1h · 2–4h recommended')).toBeInTheDocument()
+  })
+})
+
+describe('his own things', () => {
+  const work: CalendarEvent = {
+    id: 'work',
+    user_id: 'u',
+    title: 'Work',
+    color: '#ec7a33',
+    weekdays: 1,
+    on_date: null,
+    start_minute: 17 * 60,
+    duration_minutes: 120,
+    created_at: '2026-12-01T00:00:00Z',
+    removed_at: null,
+    updated_at: '2026-12-01T00:00:00Z',
+  }
+
+  it('sit beside a session on at the same time', () => {
+    render(<WeekCalendar blocks={[monday]} minutesPerDay={120} readOnly events={[work]} />)
+    expect(screen.getByRole('button', { name: 'Mon 5:00 pm Work' }).style.right).toContain('50%')
+    expect(screen.getByRole('button', { name: 'Mon 6:00 pm Record' }).style.left).toContain('50%')
+  })
+
+  it('are only shapes behind the week while he places it', async () => {
+    const onChange = vi.fn()
+    const { container } = render(<WeekCalendar blocks={[]} minutesPerDay={120} onChange={onChange} events={[work]} />)
+    expect(screen.queryByRole('button', { name: /Work/ })).toBeNull()
+    expect(container.querySelectorAll('[data-own-behind]')).toHaveLength(1)
+    // And in nobody's way: a session can go right on top of one.
+    fireEvent.click(screen.getByRole('button', { name: 'Mon 5:00 pm' }))
+    expect(onChange).toHaveBeenCalledWith([expect.objectContaining({ kind: 'record', weekday: 0, start_minute: 17 * 60 })])
+  })
+
+  it('keeps every usual hour to place a week in, however few he shows', () => {
+    render(<WeekCalendar blocks={[]} minutesPerDay={120} onChange={() => {}} look={{ ...USUAL_LOOK, from: 9 * 60, to: 17 * 60 }} />)
+    expect(screen.getByRole('button', { name: 'Mon 6:00 am' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mon 11:30 pm' })).toBeInTheDocument()
   })
 })
 

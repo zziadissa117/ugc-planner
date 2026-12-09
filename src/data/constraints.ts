@@ -59,6 +59,8 @@ import {
   type VideoPost,
   type WarmupEvent,
   type WarmupMark,
+  type CalendarChoice,
+  type CalendarEvent,
   type WorkSession,
 } from './schema'
 
@@ -643,6 +645,55 @@ export function assertWarmupMark(row: WarmupMark): void {
   timestamp(t, 'updated_at', row.updated_at, { nullable: false })
 }
 
+/** The longest name the SQL takes: `char_length(title) between 1 and 80`. */
+export const CALENDAR_TITLE_MAX_LENGTH = 80
+
+export function assertCalendarEvent(row: CalendarEvent): void {
+  const t: TableName = 'calendar_events'
+  text(t, 'id', row.id, { nullable: false })
+  text(t, 'user_id', row.user_id, { nullable: false })
+  text(t, 'title', row.title, { nullable: false })
+  const length = Array.from(row.title).length
+  if (length < 1 || length > CALENDAR_TITLE_MAX_LENGTH) {
+    fail(t, 'title_check', `title must be 1 to ${CALENDAR_TITLE_MAX_LENGTH} characters, got ${length}`)
+  }
+  text(t, 'color', row.color, { nullable: false })
+  if (!/^#[0-9a-f]{6}$/.test(row.color)) fail(t, 'color_check', `color must be #rrggbb, got ${JSON.stringify(row.color)}`)
+  integer(t, 'weekdays', row.weekdays, { min: 1, nullable: true })
+  if (row.weekdays != null && row.weekdays > 127) fail(t, 'weekdays_check', 'weekdays must be 1 to 127')
+  dateOnly(t, 'on_date', row.on_date, { nullable: true })
+  if ((row.weekdays == null) === (row.on_date == null)) {
+    fail(t, 'calendar_event_when', 'an event is either every week on some days, or once on a date')
+  }
+  integer(t, 'start_minute', row.start_minute, { min: 0, nullable: false })
+  integer(t, 'duration_minutes', row.duration_minutes, { exclusiveMin: 0, nullable: false })
+  if (row.start_minute + row.duration_minutes > 1440) fail(t, 'calendar_event_ends_by_midnight', 'an event ends by midnight')
+  timestamp(t, 'created_at', row.created_at, { nullable: false })
+  timestamp(t, 'removed_at', row.removed_at, { nullable: true })
+  timestamp(t, 'updated_at', row.updated_at, { nullable: false })
+}
+
+/** The longest name and value the SQL takes. */
+export const CALENDAR_CHOICE_MAX_LENGTH = 40
+
+export function assertCalendarChoice(row: CalendarChoice): void {
+  const t: TableName = 'calendar_choices'
+  text(t, 'id', row.id, { nullable: false })
+  text(t, 'user_id', row.user_id, { nullable: false })
+  text(t, 'name', row.name, { nullable: false })
+  text(t, 'value', row.value, { nullable: true })
+  for (const column of ['name', 'value'] as const) {
+    const value = row[column]
+    if (value == null) continue
+    const length = Array.from(value).length
+    if (length < 1 || length > CALENDAR_CHOICE_MAX_LENGTH) {
+      fail(t, `${column}_check`, `${column} must be 1 to ${CALENDAR_CHOICE_MAX_LENGTH} characters, got ${length}`)
+    }
+  }
+  timestamp(t, 'made_at', row.made_at, { nullable: false })
+  timestamp(t, 'updated_at', row.updated_at, { nullable: false })
+}
+
 /** Dispatch by table name. Used by the importer, which is handed arbitrary
  *  JSON and must not trust a single field of it. */
 const VALIDATORS = {
@@ -669,6 +720,8 @@ const VALIDATORS = {
   batch_marks: assertBatchMark,
   bottlenecks: assertBottleneck,
   warmup_marks: assertWarmupMark,
+  calendar_events: assertCalendarEvent,
+  calendar_choices: assertCalendarChoice,
   bonus_tiers: assertBonusTier,
   bonus_claims: assertBonusClaim,
   time_estimates: assertTimeEstimate,

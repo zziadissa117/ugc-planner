@@ -859,6 +859,48 @@ create table warmup_marks (
 
 create index on warmup_marks (account_id, made_at);
 
+-- One thing he put on TODAY's calendar himself - a class, a shift, the gym, a
+-- dentist. "Make it so people can add their own stuff inside of the planner's
+-- calendar, that they can also change colors." Either every week on the days
+-- in `weekdays`, or once on `on_date`. It is his, not the plan's: it is not a
+-- session, it blocks nothing and nothing is counted from it. Removing one
+-- dates it, because a pull never deletes rows on the other device.
+create table calendar_events (
+  id                uuid primary key default gen_random_uuid(),
+  user_id           uuid not null references auth.users(id) on delete cascade,
+  title             text not null check (char_length(title) between 1 and 80),
+  -- Any colour he likes, so a value and not an enum.
+  color             text not null check (color ~ '^#[0-9a-f]{6}$'),
+  -- One bit a day, 1 = Monday ... 64 = Sunday: plan_blocks.weekday as a set.
+  weekdays          integer default null check (weekdays between 1 and 127),
+  on_date           date default null,
+  start_minute      integer not null check (start_minute between 0 and 1439),
+  duration_minutes  integer not null check (duration_minutes > 0),
+  created_at        timestamptz not null default now(),
+  removed_at        timestamptz default null,
+  updated_at        timestamptz not null default now(),
+  constraint calendar_event_when check ((weekdays is null) <> (on_date is null)),
+  constraint calendar_event_ends_by_midnight check (start_minute + duration_minutes <= 1440)
+);
+
+create index on calendar_events (user_id);
+
+-- How he set the calendar up: a session's colour, the hours shown, the first
+-- day of the week (src/data/calendar.ts). Only ever added, like warmup_marks:
+-- the latest row for a name is the choice, so two devices can never disagree
+-- about a row. A null value is the usual look.
+create table calendar_choices (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references auth.users(id) on delete cascade,
+  -- Text, not an enum: a new choice needs no migration.
+  name        text not null check (char_length(name) between 1 and 40),
+  value       text default null check (char_length(value) between 1 and 40),
+  made_at     timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+create index on calendar_choices (user_id, made_at);
+
 -- ---------------------------------------------------------------------------
 -- Row level security
 -- ---------------------------------------------------------------------------
@@ -888,6 +930,8 @@ alter table batches            enable row level security;
 alter table batch_marks        enable row level security;
 alter table bottlenecks        enable row level security;
 alter table warmup_marks       enable row level security;
+alter table calendar_events    enable row level security;
+alter table calendar_choices   enable row level security;
 alter table time_estimates     enable row level security;
 alter table user_settings      enable row level security;
 
@@ -898,7 +942,8 @@ begin
     'campaigns','campaign_accounts','campaign_documents','campaign_fields','campaign_angles','campaign_hooks',
     'campaign_rules','videos','video_posts','bonus_tiers','bonus_claims',
     'time_estimates','work_sessions','campaign_payouts','side_income','plan_blocks',
-    'trybe_videos','ideate_notes','batches','batch_marks','bottlenecks','warmup_marks'
+    'trybe_videos','ideate_notes','batches','batch_marks','bottlenecks','warmup_marks',
+    'calendar_events','calendar_choices'
   ]
   loop
     execute format(

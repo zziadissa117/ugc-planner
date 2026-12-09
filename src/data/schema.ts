@@ -721,6 +721,41 @@ export interface WarmupMark {
 export type NewWarmupMark = Omit<WarmupMark, 'user_id' | 'id' | 'made_at' | 'updated_at'> &
   Partial<Pick<WarmupMark, 'id' | 'made_at' | 'updated_at'>>
 
+/** Mirrors `calendar_events`. */
+export interface CalendarEvent {
+  id: string
+  user_id: string
+  title: string
+  color: string
+  weekdays: number | null
+  on_date: string | null
+  start_minute: number
+  duration_minutes: number
+  created_at: string
+  removed_at: string | null
+  updated_at: string
+}
+
+/** `calendar_events` as supplied by a caller: user_id comes from the session, and
+ *  columns the database defaults are optional. */
+export type NewCalendarEvent = Omit<CalendarEvent, 'user_id' | 'id' | 'weekdays' | 'on_date' | 'created_at' | 'removed_at' | 'updated_at'> &
+  Partial<Pick<CalendarEvent, 'id' | 'weekdays' | 'on_date' | 'created_at' | 'removed_at' | 'updated_at'>>
+
+/** Mirrors `calendar_choices`. */
+export interface CalendarChoice {
+  id: string
+  user_id: string
+  name: string
+  value: string | null
+  made_at: string
+  updated_at: string
+}
+
+/** `calendar_choices` as supplied by a caller: user_id comes from the session, and
+ *  columns the database defaults are optional. */
+export type NewCalendarChoice = Omit<CalendarChoice, 'user_id' | 'id' | 'value' | 'made_at' | 'updated_at'> &
+  Partial<Pick<CalendarChoice, 'id' | 'value' | 'made_at' | 'updated_at'>>
+
 // --- Table registry ------------------------------------------------------
 
 /** Every table, in dependency order: parents before children, so an import
@@ -753,6 +788,8 @@ export const TABLE_NAMES = [
   'batch_marks',
   'bottlenecks',
   'warmup_marks',
+  'calendar_events',
+  'calendar_choices',
 ] as const
 
 export type TableName = (typeof TABLE_NAMES)[number]
@@ -786,6 +823,8 @@ export interface TableRowMap {
   batch_marks: BatchMark
   bottlenecks: Bottleneck
   warmup_marks: WarmupMark
+  calendar_events: CalendarEvent
+  calendar_choices: CalendarChoice
 }
 
 // --- Constraints carried over from the SQL --------------------------------
@@ -846,6 +885,10 @@ export const SQL_TABLE_CONSTRAINTS: Readonly<Record<string, readonly string[]>> 
   ],
   batch_marks: [
     "constraint batch_mark_sign check ( case when undoes is not null then videos < 0 when stage = 'planned' then true else videos > 0 end )",
+  ],
+  calendar_events: [
+    "constraint calendar_event_when check ((weekdays is null) <> (on_date is null))",
+    "constraint calendar_event_ends_by_midnight check (start_minute + duration_minutes <= 1440)",
   ],
 }
 
@@ -926,6 +969,17 @@ export const SQL_COLUMN_CHECKS: Readonly<Record<string, Readonly<Record<string, 
   },
   warmup_marks: {
     step: ["check (char_length(step) between 1 and 40)"],
+  },
+  calendar_events: {
+    title: ["check (char_length(title) between 1 and 80)"],
+    color: ["check (color ~ '^#[0-9a-f]{6}$')"],
+    weekdays: ["check (weekdays between 1 and 127)"],
+    start_minute: ["check (start_minute between 0 and 1439)"],
+    duration_minutes: ["check (duration_minutes > 0)"],
+  },
+  calendar_choices: {
+    name: ["check (char_length(name) between 1 and 40)"],
+    value: ["check (char_length(value) between 1 and 40)"],
   },
 }
 
@@ -1244,6 +1298,27 @@ export const SQL_COLUMNS: Readonly<Record<TableName, readonly { name: string; nu
     { name: 'account_id', nullable: false, sqlDefault: null },
     { name: 'step', nullable: false, sqlDefault: null },
     { name: 'done', nullable: false, sqlDefault: null },
+    { name: 'made_at', nullable: false, sqlDefault: "now()" },
+    { name: 'updated_at', nullable: false, sqlDefault: "now()" },
+  ],
+  calendar_events: [
+    { name: 'id', nullable: false, sqlDefault: "gen_random_uuid()" },
+    { name: 'user_id', nullable: false, sqlDefault: null },
+    { name: 'title', nullable: false, sqlDefault: null },
+    { name: 'color', nullable: false, sqlDefault: null },
+    { name: 'weekdays', nullable: true, sqlDefault: "null" },
+    { name: 'on_date', nullable: true, sqlDefault: "null" },
+    { name: 'start_minute', nullable: false, sqlDefault: null },
+    { name: 'duration_minutes', nullable: false, sqlDefault: null },
+    { name: 'created_at', nullable: false, sqlDefault: "now()" },
+    { name: 'removed_at', nullable: true, sqlDefault: "null" },
+    { name: 'updated_at', nullable: false, sqlDefault: "now()" },
+  ],
+  calendar_choices: [
+    { name: 'id', nullable: false, sqlDefault: "gen_random_uuid()" },
+    { name: 'user_id', nullable: false, sqlDefault: null },
+    { name: 'name', nullable: false, sqlDefault: null },
+    { name: 'value', nullable: true, sqlDefault: "null" },
     { name: 'made_at', nullable: false, sqlDefault: "now()" },
     { name: 'updated_at', nullable: false, sqlDefault: "now()" },
   ],

@@ -14,6 +14,7 @@ import type { Table, Transaction } from 'dexie'
 import type {
   AdvanceOptions,
   BackupSnapshot,
+  CalendarEventInput,
   ClaimResult,
   DataAdapter,
   ImportResult,
@@ -56,6 +57,8 @@ import type {
   BatchStage,
   Bottleneck,
   WarmupMark,
+  CalendarChoice,
+  CalendarEvent,
   NewBonusTier,
   NewCampaign,
   NewCampaignAccount,
@@ -1437,6 +1440,71 @@ export class LocalAdapter implements DataAdapter {
     })
   }
 
+  // --- His calendar --------------------------------------------------------
+
+  async listCalendarEvents(): Promise<CalendarEvent[]> {
+    const rows = await this.db.calendar_events.toArray()
+    return rows
+      .filter((row) => row.removed_at === null)
+      .sort((a, b) => a.start_minute - b.start_minute || a.id.localeCompare(b.id))
+  }
+
+  async saveCalendarEvent(input: CalendarEventInput): Promise<CalendarEvent> {
+    return this.tx([this.db.calendar_events, this.db._outbox], async (tx) => {
+      const existing = input.id ? ((await tx.table('calendar_events').get(input.id)) as CalendarEvent | undefined) : undefined
+      if (input.id && !existing) throw new DataError(`saveCalendarEvent: no event ${input.id}`)
+      const stamp = now()
+      const row: CalendarEvent = {
+        id: existing?.id ?? newId(),
+        user_id: this.userId,
+        title: input.title.trim(),
+        color: input.color.toLowerCase(),
+        weekdays: input.weekdays,
+        on_date: input.on_date,
+        start_minute: input.start_minute,
+        duration_minutes: input.duration_minutes,
+        created_at: existing?.created_at ?? stamp,
+        removed_at: null,
+        updated_at: stamp,
+      }
+      assertRow('calendar_events', row)
+      await tx.table('calendar_events').put(row)
+      this.enqueue(tx, 'calendar_events', row.id, existing ? 'update' : 'insert', row)
+      return row
+    })
+  }
+
+  async removeCalendarEvent(id: string): Promise<void> {
+    await this.tx([this.db.calendar_events, this.db._outbox], async (tx) => {
+      const existing = (await tx.table('calendar_events').get(id)) as CalendarEvent | undefined
+      if (!existing || existing.removed_at !== null) return
+      const stamp = now()
+      const row: CalendarEvent = { ...existing, removed_at: stamp, updated_at: stamp }
+      await tx.table('calendar_events').put(row)
+      this.enqueue(tx, 'calendar_events', id, 'update', row)
+    })
+  }
+
+  async listCalendarChoices(): Promise<CalendarChoice[]> {
+    const rows = await this.db.calendar_choices.toArray()
+    return rows.sort((a, b) => Date.parse(a.made_at) - Date.parse(b.made_at) || a.id.localeCompare(b.id))
+  }
+
+  async chooseCalendar(choices: Readonly<Record<string, string | null>>): Promise<void> {
+    const stamp = now()
+    await this.tx([this.db.calendar_choices, this.db._outbox], async (tx) => {
+      // The latest row for a name is the choice, so two saves in the same
+      // millisecond still have to land in the order he made them.
+      const madeAt = nextMadeAt((await tx.table('calendar_choices').toArray()) as CalendarChoice[], stamp)
+      for (const [name, value] of Object.entries(choices)) {
+        const row: CalendarChoice = { id: newId(), user_id: this.userId, name, value, made_at: madeAt, updated_at: stamp }
+        assertRow('calendar_choices', row)
+        await tx.table('calendar_choices').add(row)
+        this.enqueue(tx, 'calendar_choices', row.id, 'insert', row)
+      }
+    })
+  }
+
   // --- Ideate notes ------------------------------------------------------
 
   async listIdeateNotes(options: { campaignId?: string; weekStart?: string } = {}): Promise<IdeateNote[]> {
@@ -2092,6 +2160,8 @@ export class LocalAdapter implements DataAdapter {
       batch_marks,
       bottlenecks,
       warmup_marks,
+      calendar_events,
+      calendar_choices,
       bonus_tiers,
       bonus_claims,
       time_estimates,
@@ -2120,6 +2190,8 @@ export class LocalAdapter implements DataAdapter {
       this.db.batch_marks.toArray(),
       this.db.bottlenecks.toArray(),
       this.db.warmup_marks.toArray(),
+      this.db.calendar_events.toArray(),
+      this.db.calendar_choices.toArray(),
       this.db.bonus_tiers.toArray(),
       this.db.bonus_claims.toArray(),
       this.db.time_estimates.toArray(),
@@ -2152,6 +2224,8 @@ export class LocalAdapter implements DataAdapter {
       batch_marks,
       bottlenecks,
       warmup_marks,
+      calendar_events,
+      calendar_choices,
       bonus_tiers,
       bonus_claims,
       time_estimates,

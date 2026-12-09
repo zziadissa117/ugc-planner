@@ -10,6 +10,7 @@
 export type {
   AdvanceOptions,
   BackupSnapshot,
+  CalendarEventInput,
   DataAdapter,
   ClaimResult,
   ImportResult,

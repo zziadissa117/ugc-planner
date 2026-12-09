@@ -20,7 +20,8 @@ Five tabs:
   Bottlenecks ("at the top I can also log all my bottle necks that I need to
   focus on" - one line to add, a tap to solve; solved ones are kept, dated,
   behind "3 solved" - `Bottlenecks.tsx`, `bottlenecks`), the week
-  as a calendar with a red now line, the batch line ("put it on top of going
+  as a calendar with a red now line and his own things on it (below), the
+  batch line ("put it on top of going
   out": one line, "Plan a batch" or "84 of 297 edited", that opens `/batch` -
   `BatchLine.tsx`; the list itself is never on TODAY), "Going out" (by campaign: videos out or
   scheduled today or this week against what it owes, "3 of 4", as small
@@ -36,6 +37,20 @@ Five tabs:
   today", opens `/warmup` - `WarmupLine.tsx`; only there while a new account
   has a checklist), a countdown "Used for warm-ups", and one "Hook
   generation" button (`/hooks`, `Hooks.tsx`). No posts row.
+  **The calendar is also his own** (`MyWeek.tsx`, `src/data/calendar.ts`), at
+  his request: "make it so people can add their own stuff inside of the
+  planner's calendar, that they can also change colors and customize it
+  more." A tap on an empty time (or Add) adds something - a name, every week
+  on the days picked or just once on a date, from / to, any colour; a tap on
+  it changes or removes it (`calendar_events`; removing dates the row). The
+  arrows go to other weeks, for the dated ones. Customize, or a tap on a
+  session, sets the colours of Trybe, Base UGC, Media maxing, Ideate and
+  Backup, the hours shown (never hiding something outside them) and whether
+  the columns start on Sunday or Monday (`calendar_choices`, only ever added;
+  null is the usual look). His own things are never sessions: they block
+  nothing, are counted nowhere, are not in today's Sessions, and show only
+  faintly behind the week while it is placed in `/start`. "Edit my week" is
+  still where sessions are placed. Colours he picks here are his, not states.
 - **POST** (`Posting.tsx`): "X of Y posts done today" and the tick grid.
   Between each campaign's name and its Analytics button, what the cutter (or
   Postiz) has going out for it today and when - "1 posted · 9:04 am",
@@ -187,7 +202,8 @@ deck's blue (`brand`, #86A8FF, and the #6585F5 -> #1D40C2 gradient) is the
 look itself - the main button, the tab you are on, a section's caption - and
 never means a state. No badges for anything that is not a state. One red is
 not a state: the week calendar's now line (today's column, at the current
-time) is red because he asked for "a little red line".
+time) is red because he asked for "a little red line". And inside the calendar
+only, sessions and people's own things take whatever colour they picked.
 
 ## Look and motion
 

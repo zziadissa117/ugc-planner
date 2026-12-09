@@ -26,6 +26,8 @@ import type {
   BatchMark,
   Bottleneck,
   WarmupMark,
+  CalendarChoice,
+  CalendarEvent,
   IdeateNote,
   PlanBlock,
   SideIncome,
@@ -95,6 +97,8 @@ export class LocalDatabase extends Dexie {
   batch_marks!: EntityTable<BatchMark, 'id'>
   bottlenecks!: EntityTable<Bottleneck, 'id'>
   warmup_marks!: EntityTable<WarmupMark, 'id'>
+  calendar_events!: EntityTable<CalendarEvent, 'id'>
+  calendar_choices!: EntityTable<CalendarChoice, 'id'>
   bonus_tiers!: EntityTable<BonusTier, 'id'>
   bonus_claims!: EntityTable<BonusClaim, 'id'>
   time_estimates!: EntityTable<TimeEstimate, 'id'>
@@ -394,6 +398,14 @@ export class LocalDatabase extends Dexie {
     this.version(17).stores({
       warmup_marks: 'id, user_id, account_id',
     })
+
+    // v18 adds calendar_events and calendar_choices: his own things on TODAY's
+    // calendar, and how he set it up (colours, hours, first day of the week).
+    // Two new tables with nothing to fill, so no upgrade() is needed.
+    this.version(18).stores({
+      calendar_events: 'id, user_id',
+      calendar_choices: 'id, user_id, name',
+    })
   }
 }
 
@@ -544,6 +556,8 @@ export const MIRRORED_TABLES: readonly TableName[] = [
   'batch_marks',
   'bottlenecks',
   'warmup_marks',
+  'calendar_events',
+  'calendar_choices',
   'bonus_tiers',
   'bonus_claims',
   'time_estimates',

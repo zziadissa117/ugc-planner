@@ -6,16 +6,20 @@
 // One card per new account, in the campaigns' own order. The first card with
 // something waiting opens by itself; the rest stay one line tall. A step is
 // one line: its circle ticks it in one tap, and the tick stays where it is -
-// nothing reorders and nothing changes height. What a step means, where it is
-// in the platform's app and its timer are behind a tap on its name ("details
-// on tap"), so a day-1 account is nine lines and not three screens.
+// nothing reorders. What a step means, how to do it, where it is in the
+// platform's app and its timer are behind a tap on its name ("details on
+// tap"), so a day-1 account is eleven lines and not three screens.
+//
+// The warm-up post (day 3) is followed by a question instead of a tick: "did
+// it do well?" Yes makes the account ready; No adds another warm-up post
+// under it. The two answers show by themselves once the post is ticked.
 //
 // The steps and the days are in src/data/warmupChecklist.ts, with where they
 // come from. Two things this screen must never grow:
 //   - a gate. Nothing here stops a post, hides an account from POST or
 //     changes what a tick earns.
-//   - a "warm-up post has to hit 1,000" test. A new account is judged on its
-//     run of videos, on day 14.
+//   - a "warm-up post has to hit 1,000" test. Whether one did well is his
+//     answer, never a number the app checks.
 //
 // It is NOT the removed warm-up queue coming back (the per-account countdown
 // list that held accounts off the Post tab). It is his own new request.
@@ -36,6 +40,7 @@ import {
   warmupToDo,
   type StepStatus,
   type WarmupAccount,
+  type WarmupAnswer,
   type WarmupMarkKey,
 } from '../data/warmupChecklist'
 import { useData } from '../data/useData'
@@ -132,7 +137,7 @@ export function Warmup() {
 }
 
 function AccountCard({ row, startOpen, onMark }: { row: WarmupAccount; startOpen: boolean; onMark: Mark }) {
-  const { account, campaign, day, steps, toDo } = row
+  const { account, campaign, day, steps, toDo, ready } = row
   // Decided once, when the screen opens: a card he is working through must
   // not fold under his thumb on its last tick.
   const [open, setOpen] = useState(startOpen)
@@ -153,6 +158,7 @@ function AccountCard({ row, startOpen, onMark }: { row: WarmupAccount; startOpen
             <span className="meta text-state-later">
               {campaign.name} · Day {day}
               {day > WARMUP_DAYS ? ` of ${WARMUP_DAYS}` : ''}
+              {ready ? ' · Ready' : ''}
             </span>
           </span>
           <span className={`label numeric shrink-0 ${toDo > 0 ? 'text-state-now' : 'text-state-later'}`}>
@@ -171,7 +177,7 @@ function AccountCard({ row, startOpen, onMark }: { row: WarmupAccount; startOpen
                   key={status.step.key}
                   status={status}
                   minViews={campaign.min_views}
-                  onToggle={(done) => onMark(account.id, status.step.key, done)}
+                  onMark={(key, done) => onMark(account.id, key, done)}
                 />
               ))}
             </ul>
@@ -202,42 +208,64 @@ const RING: Record<StepStatus['state'], string> = {
 function StepRow({
   status,
   minViews,
-  onToggle,
+  onMark,
 }: {
   status: StepStatus
   minViews: number | null
-  onToggle: (done: boolean) => Promise<void>
+  onMark: (key: WarmupMarkKey, done: boolean) => Promise<void>
 }) {
-  const { step, state, byPost } = status
+  const { step, state, byPost, check, locked } = status
   const done = state === 'done'
   const waiting = state === 'due' || state === 'late'
   const [open, setOpen] = useState(false)
   const timers = useTimers()
   const running = timers.timers.some((t) => t.kind === 'warmup')
 
+  const answered = check?.answer === 'good' ? 'Ready' : check?.answer === 'bad' ? 'Not yet' : ''
   const trailing =
-    state === 'done' ? (byPost ? 'Posted' : '') : state === 'due' ? 'Today' : state === 'optional' ? 'Optional' : `Day ${step.day}`
+    state === 'done'
+      ? byPost
+        ? 'Posted'
+        : answered
+      : state === 'due'
+        ? 'Today'
+        : state === 'optional'
+          ? 'Optional'
+          : status.day === null
+            ? 'When ready'
+            : `Day ${status.day}`
   const hint =
     step.key === 'verdict' && minViews
       ? `Count how many of its videos cleared ${minViews.toLocaleString()} views. One video is not a verdict.`
       : step.hint
 
+  const ring = (
+    <span className={`flex h-6 w-6 items-center justify-center rounded-full border-2 transition-colors duration-200 ${RING[state]}`}>
+      {done && check?.answer !== 'bad' ? <CheckIcon className="draw-check h-4 w-4" /> : null}
+    </span>
+  )
+
   return (
     <li className="flex flex-col">
       <div className="flex items-center">
-        <button
-          type="button"
-          role="checkbox"
-          aria-checked={done}
-          aria-label={step.label}
-          disabled={byPost}
-          onClick={() => void onToggle(!done)}
-          className="press -ml-2.5 flex h-12 w-11 shrink-0 items-center justify-center disabled:cursor-default"
-        >
-          <span className={`flex h-6 w-6 items-center justify-center rounded-full border-2 transition-colors duration-200 ${RING[state]}`}>
-            {done ? <CheckIcon className="draw-check h-4 w-4" /> : null}
+        {check ? (
+          // A question, not a tick: answered with the two buttons under it.
+          <span aria-hidden className="-ml-2.5 flex h-12 w-11 shrink-0 items-center justify-center">
+            {ring}
           </span>
-        </button>
+        ) : (
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={done}
+            aria-label={step.label}
+            disabled={byPost || locked}
+            onClick={() => void onMark(step.key as WarmupMarkKey, !done)}
+            className="press -ml-2.5 flex h-12 w-11 shrink-0 items-center justify-center disabled:cursor-default"
+          >
+            {ring}
+          </button>
+        )}
         <button
           type="button"
           aria-expanded={open}
@@ -262,9 +290,27 @@ function StepRow({
         </button>
       </div>
 
+      {check && check.posted && check.answer === null ? (
+        <div role="group" aria-label={step.label} className="settle-in flex flex-wrap gap-2 pb-3 pl-9">
+          <button type="button" onClick={() => void onMark(`warm_good_${check.n}`, true)} className={buttonClass('now', 'small')}>
+            Yes, account ready
+          </button>
+          <button type="button" onClick={() => void onMark(`warm_bad_${check.n}`, true)} className={buttonClass('quiet', 'small')}>
+            No, do another
+          </button>
+        </div>
+      ) : null}
+
       {open ? (
         <div className="settle-in flex flex-col items-start gap-1.5 pb-3 pl-9">
           <p className="meta text-text-dim">{hint}</p>
+          {step.how ? (
+            <ol aria-label={`How to: ${step.label}`} className="meta flex list-decimal flex-col gap-1 pl-5 text-text-dim marker:text-state-later">
+              {step.how.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ol>
+          ) : null}
           {step.path ? <p className="meta break-words text-state-later">{step.path}</p> : null}
 
           {step.countries ? (
@@ -288,6 +334,16 @@ function StepRow({
                 </button>
               ))}
             </div>
+          ) : null}
+
+          {check?.answer ? (
+            <button
+              type="button"
+              onClick={() => void onMark(`warm_${check.answer as WarmupAnswer}_${check.n}`, false)}
+              className={`${buttonClass('quiet', 'small')} mt-1`}
+            >
+              Change answer
+            </button>
           ) : null}
 
           {!done && step.key === 'verdict' ? (

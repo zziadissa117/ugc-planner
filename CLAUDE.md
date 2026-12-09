@@ -60,17 +60,22 @@ Five tabs:
   it could be a system implemented in the planner"). Counted from the day the
   account was added: set up on day 1 (profile, status screen clean, countries
   only if the brief checks them), a 15-30 minute scroll session on days 1 and
-  2, the first brand video on day 3, "are the first videos being shown" on day
-  5, and a verdict on day 14. One card per account, one line per step, one
-  tap to tick; what a step means and where it is in the platform's app open
-  on a tap on its name. Every tick is a `warmup_marks` row, only ever added
+  2, a warm-up post on day 3, the first brand video once the account is ready,
+  "are the first videos being shown" two days after that, and a verdict on day
+  14. The warm-up post is his ("on day 3 do a warm up post, if it performs
+  good -> account ready, if not do another warm up post"): ticked when it is
+  up, then "Did it do well?" - Yes makes the account ready, No adds another
+  one; optional once a brand video is out. One card per account, one line per
+  step, one tap to tick; what a step means, how to do it in numbered steps
+  ("add context on... how to do a creator account") and where it is in the
+  platform's app open on a tap on its name. Every tick is a `warmup_marks` row, only ever added
   (an un-tick is a row with `done` false; the latest row is the state).
   "Not a new account" puts one aside. It comes from his framework checked
   against research (`reports/Social account warm up framework.md`), and two
   things from that are deliberate: there is **no "warm-up post must hit
   1,000" test** (a normal new account's video lands in the low hundreds, so
-  that test failed working accounts - the account is judged on its run of
-  videos, on day 14), and it **gates nothing** - `canPostFrom` is still
+  that test failed working accounts - whether a warm-up post did well is his
+  answer, never a number the app checks), and it **gates nothing** - `canPostFrom` is still
   always true and POST never reads it. No platform publishes a warm-up
   period; the app must not present these steps as a platform rule.
 - **CAMPAIGNS** (`Campaigns.tsx`, `NewCampaign.tsx`, `Campaign.tsx`): a

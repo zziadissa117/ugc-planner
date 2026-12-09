@@ -89,9 +89,10 @@ server lacks is refused.
 column shipped (for the same reason as 0030); checked afterwards (the column,
 the campaign_kind enum, every existing campaign 'media_maxing', and the REST
 API answering 200 for it).
-0032 (`base_and_retainer`: 'base' and 'retainer' added to campaign_kind) is
-written but NOT yet applied. It must go before the build that offers them: a
-campaign pushed with a kind the server does not know is refused.
+0032 (`base_and_retainer`: 'base' and 'retainer' added to campaign_kind) was
+applied on 2026-12-08 by the owner in the SQL editor, before the build that
+offers them shipped (a campaign pushed with a kind the server does not know is
+refused); checked afterwards (the enum has all four values).
 0024, 0025 and 0026 are live (checked 2026-11-30: trybe_videos, coach_notes
 and postiz_posts answer), whatever the lines below say.
 0026 (`postiz_posts`: postiz_posts, postiz_state - what the planner read from each

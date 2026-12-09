@@ -83,6 +83,7 @@ describe('a new account', () => {
       'Restrict countries',
       'Scroll session 1',
       'Scroll session 2',
+      'Warm-up post',
       'Post the first brand video',
       'Check the first videos are being shown',
       'Judge the account',
@@ -169,9 +170,50 @@ describe('a new account', () => {
     expect(screen.getByRole('group', { name: 'Instagram not saved yet' })).toBeInTheDocument()
     expect(screen.getByText('2 new accounts')).toBeInTheDocument()
     // Only the first one with something waiting is open; the next is a tap away.
-    expect(card('Instagram not saved yet').getAllByRole('checkbox')).toHaveLength(9)
+    expect(card('Instagram not saved yet').getAllByRole('checkbox')).toHaveLength(10)
     expect(card('TikTok @pump.daily').queryAllByRole('checkbox')).toHaveLength(0)
     expect(card('TikTok @pump.daily').getByText('4 to do')).toBeInTheDocument()
+  })
+})
+
+describe('the warm-up post', () => {
+  it('asks if it did well once it is ticked: No adds another, Yes makes the account ready', async () => {
+    const user = userEvent.setup()
+    await add('Instagram', 'pump.daily')
+    renderScreen()
+    await screen.findByRole('heading', { name: '4 to do today' })
+    const name = 'Instagram @pump.daily'
+    expect(card(name).getByText('Did the warm-up post do well?')).toBeInTheDocument()
+    expect(card(name).getAllByText('When ready')).toHaveLength(2)
+    expect(card(name).queryByRole('button', { name: 'Yes, account ready' })).toBeNull()
+
+    await user.click(step(name, 'Warm-up post'))
+    await user.click(await card(name).findByRole('button', { name: 'No, do another' }))
+    await user.click(await card(name).findByRole('checkbox', { name: 'Warm-up post 2' }))
+    // Answered: undone by changing the answer, not by a stray tap on its circle.
+    expect(step(name, 'Warm-up post')).toBeDisabled()
+
+    await user.click(await card(name).findByRole('button', { name: 'Yes, account ready' }))
+    expect(await card(name).findByText('Pumpfun · Day 1 · Ready')).toBeInTheDocument()
+    expect((await adapter.listWarmupMarks()).map((m) => m.step)).toEqual(['warm_post_1', 'warm_bad_1', 'warm_post_2', 'warm_good_2'])
+
+    await user.click(about(name, 'Did warm-up post 2 do well'))
+    await user.click(card(name).getByRole('button', { name: 'Change answer' }))
+    expect(await card(name).findByText('Pumpfun · Day 1')).toBeInTheDocument()
+    expect(card(name).getByRole('button', { name: 'Yes, account ready' })).toBeInTheDocument()
+  })
+})
+
+describe('how to do a step', () => {
+  it('walks through switching to a creator account, and ticks nothing', async () => {
+    const user = userEvent.setup()
+    await add('Instagram', 'pump.daily')
+    renderScreen()
+    await screen.findByRole('heading', { name: '4 to do today' })
+    await user.click(about('Instagram @pump.daily', 'Switch to a creator account'))
+    const how = within(screen.getByRole('list', { name: 'How to: Switch to a creator account' }))
+    expect(how.getByText('Tap Switch to professional account.')).toBeInTheDocument()
+    expect(step('Instagram @pump.daily', 'Switch to a creator account')).not.toBeChecked()
   })
 })
 

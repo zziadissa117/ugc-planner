@@ -4,18 +4,27 @@
 // be a system implemented in the planner." Every new Instagram, TikTok or
 // Facebook account gets the same dated steps, counted from the day it was
 // added: set up on day 1, a scroll session on days 1 and 2 (his own numbers:
-// 15 to 30 minutes), the first brand video on day 3, a look at whether the
-// first videos are being shown on day 5, and a verdict on day 14.
+// 15 to 30 minutes), a warm-up post on day 3, then the first brand video once
+// the account is ready, a look at whether the first videos are being shown,
+// and a verdict on day 14.
+//
+// The warm-up post is his: "on day 3 do a warm up post, if it performs good ->
+// account ready, if not do another warm up post." He ticks it posted, and the
+// next day says whether it did well. Yes: the account is ready and the first
+// brand video is next. No: another warm-up post, as many times as it takes.
+// Once a brand video has gone out there is nothing left to wait for, so any
+// open warm-up post turns optional.
 //
 // Where the steps come from: his framework, checked against what the
 // platforms publish and what operators report
 // (reports/Social account warm up framework.md). Two things from that are
 // built in here and must not drift back:
 //
-//   - There is no "warm-up post that has to hit 1,000". A normal new
-//     account's video lands in the low hundreds most of the time, so that
-//     test failed accounts that were working. An account is judged on its run
-//     of videos, on day 14.
+//   - Whether a warm-up post did well is his answer, never a number the app
+//     checks, and 1,000 views is not the bar. A normal new account's video
+//     lands in the low hundreds most of the time, so a 1,000 test failed
+//     accounts that were working. What the step says to look for is whether
+//     people who don't follow the account are being shown the post.
 //   - Nothing here gates posting. `canPostFrom` (./warmup) is still always
 //     true, the Post grid never reads this, and a step left open stops
 //     nothing. It is a list of what to do, not a lock.
@@ -49,6 +58,8 @@ export type WarmupStepKey =
   | 'countries'
   | 'session_1'
   | 'session_2'
+  | `warm_post_${number}`
+  | `warm_check_${number}`
   | 'first_post'
   | 'shown'
   | 'verdict'
@@ -56,8 +67,16 @@ export type WarmupStepKey =
 /** The one mark that is not a step: "this is not a new account". */
 export const WARMUP_SKIPPED = 'skipped'
 
-/** Everything a warmup_marks row can name. */
-export type WarmupMarkKey = WarmupStepKey | typeof WARMUP_SKIPPED
+/** How warm-up post n did: good is "account ready", bad is "do another". */
+export type WarmupAnswer = 'good' | 'bad'
+
+/** Everything a warmup_marks row can name. A check is never ticked itself:
+ *  its answer is the mark. */
+export type WarmupMarkKey =
+  | Exclude<WarmupStepKey, `warm_check_${number}`>
+  | `warm_good_${number}`
+  | `warm_bad_${number}`
+  | typeof WARMUP_SKIPPED
 
 export interface WarmupStep {
   key: WarmupStepKey
@@ -66,6 +85,8 @@ export interface WarmupStep {
   label: string
   /** One short line, shown while the step is waiting on him. */
   hint: string
+  /** How to do it, one tap or one action a line. */
+  how?: readonly string[]
   /** Where it is in the platform's app, as taps. Read from each platform's
    *  help pages on 2026-12-01, not checked on a phone. */
   path?: string
@@ -80,16 +101,63 @@ const SESSION_1: WarmupStep = {
   day: 1,
   label: 'Scroll session 1',
   hint: '15-30 min in your niche. Save 3-5 hooks.',
+  how: [
+    'Search your niche and open the videos your buyer would watch.',
+    'Watch them to the end. Like the good ones.',
+    'Leave 1-3 real comments.',
+    'Save 3-5 strong hooks to use later.',
+  ],
 }
 const SESSION_2: WarmupStep = {
   key: 'session_2',
   day: 2,
   label: 'Scroll session 2',
   hint: '15-30 min. Follow a few accounts in the niche.',
+  how: ['Same as session 1: watch to the end, like, 1-3 real comments.', 'Follow a handful of accounts in the niche.', 'Save 3-5 more hooks.'],
 }
+
+/** Warm-up post n. The first is on day 3; another has no day of its own, it
+ *  is due the day the one before it was answered "no". */
+function warmPost(n: number): WarmupStep {
+  return {
+    key: `warm_post_${n}`,
+    day: 3,
+    label: n === 1 ? 'Warm-up post' : `Warm-up post ${n}`,
+    hint: n === 1 ? 'One video in your niche. Not about the brand.' : 'A new video with a different hook. Not about the brand.',
+    how: [
+      n === 1 ? 'Pick one of the hooks you saved.' : 'Pick a hook you have not tried on this account.',
+      'Film it fresh. Never a file you used on another account.',
+      'Hook in the first 3 seconds, no watermark from another app.',
+      'Post it by hand in the app, then tick this.',
+    ],
+  }
+}
+
+/** Where to look, per platform, to answer it. */
+const READ_THE_POST: Readonly<Record<string, string>> = {
+  Instagram: 'Open the reel > View insights, and look at the non-followers share.',
+  TikTok: "Open the video's analytics, and look at For You under traffic source.",
+  Facebook: "Open the reel's insights, and look at the views.",
+}
+
+function warmCheck(platform: string, n: number): WarmupStep {
+  return {
+    key: `warm_check_${n}`,
+    day: 4,
+    label: n === 1 ? 'Did the warm-up post do well?' : `Did warm-up post ${n} do well?`,
+    hint: "Good means people who don't follow you are seeing it. Tens to low hundreds of views is normal for a new account.",
+    how: [
+      'Wait 24 hours.',
+      READ_THE_POST[platform],
+      'Good: the account is ready.',
+      n === 1 ? 'Not good: do another warm-up post.' : 'Not good again: open "Stuck at low views?", then do another.',
+    ],
+  }
+}
+
 const FIRST_POST: WarmupStep = {
   key: 'first_post',
-  day: 3,
+  day: 4,
   label: 'Post the first brand video',
   hint: 'Clean export, hook in the first 3 seconds. Never a file you used on another account.',
 }
@@ -99,17 +167,41 @@ const VERDICT: WarmupStep = {
   label: 'Judge the account',
   hint: 'Count how many of its videos cleared the minimum. One video is not a verdict.',
 }
-const PROFILE: WarmupStep = { key: 'profile', day: 1, label: 'Fill in the profile', hint: 'Name, photo and bio. Keep it public.' }
+const PROFILE: WarmupStep = {
+  key: 'profile',
+  day: 1,
+  label: 'Fill in the profile',
+  hint: 'Name, photo and bio. Keep it public.',
+  how: [
+    'Name and bio: say your niche in plain words.',
+    'Photo and bio: not copied from another of your accounts.',
+    'Verify the email and phone number, and turn on two-factor.',
+  ],
+}
 
 const STEPS: Readonly<Record<string, readonly WarmupStep[]>> = {
   Instagram: [
     PROFILE,
-    { key: 'creator', day: 1, label: 'Switch to a creator account', hint: 'It unlocks Account Status and Insights.' },
+    {
+      key: 'creator',
+      day: 1,
+      label: 'Switch to a creator account',
+      hint: 'Free. It unlocks Account Status and Insights. It does not boost views.',
+      // Instagram's help page, read through a search on 2026-12-08.
+      how: [
+        'Open your profile and tap the menu, top right.',
+        'Tap Account type and tools.',
+        'Tap Switch to professional account.',
+        'Pick a category, like Digital creator.',
+        'Choose Creator, not Business.',
+        'Skip anything optional. A private account turns public.',
+      ],
+    },
     {
       key: 'status',
       day: 1,
       label: 'Check Account Status is clean',
-      hint: 'Nothing flagged before the first post.',
+      hint: 'Nothing flagged before the first post. If something is, open it and fix it or appeal.',
       path: 'Profile > Menu > Account Status',
     },
     {
@@ -123,6 +215,8 @@ const STEPS: Readonly<Record<string, readonly WarmupStep[]>> = {
     },
     SESSION_1,
     SESSION_2,
+    warmPost(1),
+    warmCheck('Instagram', 1),
     FIRST_POST,
     {
       key: 'shown',
@@ -133,12 +227,15 @@ const STEPS: Readonly<Record<string, readonly WarmupStep[]>> = {
     VERDICT,
   ],
   TikTok: [
-    PROFILE,
+    {
+      ...PROFILE,
+      how: [...(PROFILE.how ?? []), "Leave it a personal account: that is TikTok's creator account. Business limits your sounds."],
+    },
     {
       key: 'status',
       day: 1,
       label: 'Run Account check',
-      hint: 'Nothing flagged before the first post.',
+      hint: 'Nothing flagged before the first post. If something is, open it and fix it or appeal.',
       path: 'Profile > Menu > TikTok Studio > Account check',
     },
     {
@@ -150,6 +247,8 @@ const STEPS: Readonly<Record<string, readonly WarmupStep[]>> = {
     },
     SESSION_1,
     SESSION_2,
+    warmPost(1),
+    warmCheck('TikTok', 1),
     FIRST_POST,
     {
       key: 'shown',
@@ -165,13 +264,14 @@ const STEPS: Readonly<Record<string, readonly WarmupStep[]>> = {
       day: 1,
       label: 'Make it a Page, not a new profile',
       hint: 'Facebook allows one personal account. Each campaign gets its own Page under yours.',
+      how: ['In the Facebook app, open the menu and tap Pages.', 'Tap Create.', 'Type the Page name and pick a category.', 'Tap Create again.'],
     },
     PROFILE,
     {
       key: 'status',
       day: 1,
       label: 'Check Recommendation status is clean',
-      hint: 'Nothing flagged before the first post.',
+      hint: 'Nothing flagged before the first post. If something is, open it and fix it or appeal.',
       path: 'Professional dashboard > Tools > Recommendation status',
     },
     {
@@ -185,6 +285,8 @@ const STEPS: Readonly<Record<string, readonly WarmupStep[]>> = {
     },
     SESSION_1,
     SESSION_2,
+    warmPost(1),
+    warmCheck('Facebook', 1),
     FIRST_POST,
     {
       key: 'shown',
@@ -254,11 +356,13 @@ export function latestMarks(marks: readonly WarmupMark[], accountId: string): Ma
 
 /** Where a step stands today.
  *
- *    done      ticked, or - the first brand video - posted from this account
+ *    done      ticked or answered, or - the first brand video - posted from
+ *              this account
  *    due       its day is today
  *    late      its day has passed and it is still open
  *    later     its day has not come
- *    optional  only when the brief asks; never due and never late
+ *    optional  only when the brief asks, or a warm-up post on an account
+ *              already posting brand videos; never due and never late
  */
 export type StepState = 'done' | 'due' | 'late' | 'later' | 'optional'
 
@@ -268,6 +372,12 @@ export interface StepStatus {
   /** Done because a post went out from the account, not because he ticked
    *  it: POST is the record of that, so there is nothing here to un-tick. */
   byPost: boolean
+  /** The day it is due, or null while it waits for the account to be ready. */
+  day: number | null
+  /** On "did it do well?": which post, whether it is up, and his answer. */
+  check?: { n: number; posted: boolean; answer: WarmupAnswer | null }
+  /** A warm-up post already answered: changing the answer is how to undo. */
+  locked?: boolean
 }
 
 export interface WarmupAccount {
@@ -277,10 +387,63 @@ export interface WarmupAccount {
   steps: StepStatus[]
   /** Steps waiting on him today: due or late. */
   toDo: number
+  /** He said a warm-up post did well. Shown, and stops nothing. */
+  ready: boolean
 }
 
 /** Why an account is off the list. */
 export type WarmupAside = WarmupAccount & { reason: 'judged' | 'skipped' }
+
+/** Where an open step stands on `today`, given the day it is due. */
+const openState = (due: number, today: number): StepState => (today > due ? 'late' : today === due ? 'due' : 'later')
+
+/** The warm-up posts: the first, and another after every "no", each with its
+ *  check. `readyDay` is the day he said one did well, or null. */
+function warmupPosts(
+  account: CampaignAccount,
+  latest: ReadonlyMap<string, WarmupMark>,
+  day: number,
+  brandOut: boolean,
+): { steps: StepStatus[]; readyDay: number | null } {
+  const doneMark = (key: WarmupMarkKey) => {
+    const mark = latest.get(key)
+    return mark?.done ? mark : undefined
+  }
+  const dayOf = (mark: WarmupMark) => warmupDay(account, localDay(mark.made_at))
+  const steps: StepStatus[] = []
+  let due = 3
+
+  for (let n = 1; ; n += 1) {
+    const good = doneMark(`warm_good_${n}`)
+    const bad = good ? undefined : doneMark(`warm_bad_${n}`)
+    const up = doneMark(`warm_post_${n}`)
+    const answer: WarmupAnswer | null = good ? 'good' : bad ? 'bad' : null
+    const posted = up !== undefined || answer !== null
+    // Read a day after it went up; not up yet, a day after it can.
+    const checkDue = (up ? dayOf(up) : Math.max(due, day)) + 1
+    const open = (state: StepState): StepState => (brandOut ? 'optional' : state)
+
+    steps.push(
+      {
+        step: warmPost(n),
+        state: posted ? 'done' : open(openState(due, day)),
+        byPost: false,
+        day: due,
+        locked: answer !== null,
+      },
+      {
+        step: warmCheck(account.platform, n),
+        state: answer ? 'done' : open(posted ? openState(checkDue, day) : 'later'),
+        byPost: false,
+        day: checkDue,
+        check: { n, posted, answer },
+      },
+    )
+    if (good) return { steps, readyDay: dayOf(good) }
+    if (!bad) return { steps, readyDay: null }
+    due = dayOf(bad)
+  }
+}
 
 /** Every account with a checklist, split into the ones still on it and the
  *  ones put aside.
@@ -315,11 +478,26 @@ export function warmupAccounts(input: {
     for (const account of accounts) {
       const latest = latestMarks(input.marks, account.id)
       const day = warmupDay(account, input.today)
-      const steps = stepsFor(account.platform).map((step): StepStatus => {
+      const brandOut = posted.has(account.id) || latest.get('first_post')?.done === true
+      const warm = warmupPosts(account, latest, day, brandOut)
+      const steps = stepsFor(account.platform).flatMap((step): StepStatus[] => {
+        if (step.key === 'warm_post_1') return warm.steps
+        if (step.key === 'warm_check_1') return []
         const byPost = step.key === 'first_post' && posted.has(account.id)
-        if (byPost || latest.get(step.key)?.done) return { step, state: 'done', byPost }
-        if (step.optional) return { step, state: 'optional', byPost }
-        return { step, state: day > step.day ? 'late' : day === step.day ? 'due' : 'later', byPost }
+        // The brand video comes once the account is ready, and the look at
+        // the first videos two days after that.
+        const afterReady = step.key === 'first_post' ? 0 : step.key === 'shown' ? 2 : null
+        const due =
+          afterReady === null
+            ? step.day
+            : warm.readyDay !== null
+              ? warm.readyDay + afterReady
+              : brandOut
+                ? step.day
+                : null
+        if (byPost || latest.get(step.key)?.done) return [{ step, state: 'done', byPost, day: due }]
+        if (step.optional) return [{ step, state: 'optional', byPost, day: due }]
+        return [{ step, state: due === null ? 'later' : openState(due, day), byPost, day: due }]
       })
       const row: WarmupAccount = {
         account,
@@ -327,6 +505,7 @@ export function warmupAccounts(input: {
         day,
         steps,
         toDo: steps.filter((s) => s.state === 'due' || s.state === 'late').length,
+        ready: warm.readyDay !== null,
       }
 
       if (latest.get(WARMUP_SKIPPED)?.done) aside.push({ ...row, reason: 'skipped' })

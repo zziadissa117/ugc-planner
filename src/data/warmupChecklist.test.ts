@@ -63,19 +63,38 @@ describe('the steps', () => {
       'countries',
       'session_1',
       'session_2',
+      'warm_post_1',
+      'warm_check_1',
       'first_post',
       'shown',
       'verdict',
     ])
-    expect(stepsFor('TikTok').map((s) => s.key)).toEqual(['profile', 'status', 'region', 'session_1', 'session_2', 'first_post', 'shown', 'verdict'])
+    expect(stepsFor('TikTok').map((s) => s.key)).toEqual([
+      'profile',
+      'status',
+      'region',
+      'session_1',
+      'session_2',
+      'warm_post_1',
+      'warm_check_1',
+      'first_post',
+      'shown',
+      'verdict',
+    ])
     expect(stepsFor('Facebook')[0].key).toBe('page')
     expect(stepsFor('YouTube')).toEqual([])
     expect(stepsFor('X')).toEqual([])
   })
 
-  it('puts the sessions on days 1 and 2, the first brand video on day 3 and the verdict on day 14', () => {
+  it('puts the sessions on days 1 and 2, the warm-up post on day 3 and the verdict on day 14', () => {
     const days = Object.fromEntries(stepsFor('Instagram').map((s) => [s.key, s.day]))
-    expect(days).toMatchObject({ session_1: 1, session_2: 2, first_post: 3, shown: 5, verdict: 14 })
+    expect(days).toMatchObject({ session_1: 1, session_2: 2, warm_post_1: 3, warm_check_1: 4, verdict: 14 })
+  })
+
+  it('says how to switch to a creator account, on Instagram only', () => {
+    const how = stepsFor('Instagram').find((s) => s.key === 'creator')?.how?.join(' ')
+    expect(how).toMatch(/Account type and tools.*Switch to professional account.*Creator, not Business/)
+    expect(stepsFor('TikTok').find((s) => s.key === 'profile')?.how?.join(' ')).toMatch(/Leave it a personal account/)
   })
 
   it('has no country block on TikTok, and country steps are only ever optional', () => {
@@ -117,6 +136,8 @@ describe('what is waiting today', () => {
       countries: 'optional',
       session_1: 'due',
       session_2: 'later',
+      warm_post_1: 'later',
+      warm_check_1: 'later',
       first_post: 'later',
       shown: 'later',
       verdict: 'later',
@@ -155,7 +176,68 @@ describe('what is waiting today', () => {
     })
     const [a, b] = warming
     expect(a.steps.find((s) => s.step.key === 'first_post')).toMatchObject({ state: 'done', byPost: true })
-    expect(b.steps.find((s) => s.step.key === 'first_post')).toMatchObject({ state: 'due', byPost: false })
+    expect(b.steps.find((s) => s.step.key === 'first_post')).toMatchObject({ state: 'later', byPost: false })
+  })
+})
+
+// "On day 3 do a warm up post, if it performs good -> account ready, if not do
+// another warm up post."
+describe('the warm-up post', () => {
+  const on = (day: string, step: string, done = true): WarmupMark => {
+    stamp += 1
+    return { id: `m${stamp}`, user_id: USER, account_id: 'a', step, done, made_at: noon(day), updated_at: noon(day) }
+  }
+  const at = (today: string, marks: WarmupMark[], posts: { account_id: string }[] = []) =>
+    warmupAccounts({ accounts: [account('a', 'TikTok', '2026-12-01')], campaigns: [campaign('c1')], marks, posts, today }).warming[0]
+  const warm = (row: ReturnType<typeof at>) =>
+    Object.fromEntries(
+      row.steps.filter((s) => s.step.key.startsWith('warm_') || s.step.key === 'first_post').map((s) => [s.step.key, s.state]),
+    )
+
+  it('is due on day 3, and the brand video waits for the account to be ready', () => {
+    const row = at('2026-12-03', [])
+    expect(warm(row)).toEqual({ warm_post_1: 'due', warm_check_1: 'later', first_post: 'later' })
+    expect(row.steps.find((s) => s.step.key === 'first_post')?.day).toBeNull()
+    expect(row.ready).toBe(false)
+  })
+
+  it('asks how it did the day after it went up, not the same day', () => {
+    const up = [on('2026-12-03', 'warm_post_1')]
+    expect(warm(at('2026-12-03', up))).toMatchObject({ warm_post_1: 'done', warm_check_1: 'later' })
+    expect(warm(at('2026-12-04', up))).toMatchObject({ warm_check_1: 'due' })
+    expect(warm(at('2026-12-05', up))).toMatchObject({ warm_check_1: 'late' })
+  })
+
+  it('good: the account is ready and the brand video is due that day, never already late', () => {
+    const row = at('2026-12-08', [on('2026-12-07', 'warm_post_1'), on('2026-12-08', 'warm_good_1')])
+    expect(row.ready).toBe(true)
+    expect(warm(row)).toEqual({ warm_post_1: 'done', warm_check_1: 'done', first_post: 'due' })
+    expect(row.steps.find((s) => s.step.key === 'shown')).toMatchObject({ state: 'later', day: 10 })
+  })
+
+  it('not good: another one is due that day, as many times as it takes', () => {
+    const first = [on('2026-12-03', 'warm_post_1'), on('2026-12-04', 'warm_bad_1')]
+    expect(warm(at('2026-12-04', first))).toEqual({
+      warm_post_1: 'done',
+      warm_check_1: 'done',
+      warm_post_2: 'due',
+      warm_check_2: 'later',
+      first_post: 'later',
+    })
+    const second = [...first, on('2026-12-04', 'warm_post_2'), on('2026-12-05', 'warm_bad_2')]
+    expect(warm(at('2026-12-05', second))).toMatchObject({ warm_check_2: 'done', warm_post_3: 'due' })
+    expect(at('2026-12-06', [...second, on('2026-12-05', 'warm_post_3'), on('2026-12-06', 'warm_good_3')]).ready).toBe(true)
+  })
+
+  it('takes an answer back', () => {
+    const row = at('2026-12-04', [on('2026-12-03', 'warm_post_1'), on('2026-12-04', 'warm_bad_1'), { ...on('2026-12-04', 'warm_bad_1', false), id: 'z' }])
+    expect(warm(row)).toEqual({ warm_post_1: 'done', warm_check_1: 'due', first_post: 'later' })
+  })
+
+  it('is optional on an account already posting brand videos', () => {
+    const row = at('2026-12-05', [], [{ account_id: 'a' }])
+    expect(warm(row)).toEqual({ warm_post_1: 'optional', warm_check_1: 'optional', first_post: 'done' })
+    expect(row.steps.find((s) => s.step.key === 'shown')?.state).toBe('due')
   })
 })
 

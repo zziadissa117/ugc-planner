@@ -286,7 +286,9 @@ export function ChoiceCard({
           ...(selected
             ? {
                 background: 'linear-gradient(135deg, rgba(101,133,245,0.20) 0%, rgba(29,64,194,0.14) 100%), #12151D',
-                borderColor: R.blue,
+                // The whole border, not its colour: React clears a border-color
+                // it takes away, which left a white edge on the card he left.
+                border: `1px solid ${R.blue}`,
                 boxShadow: '0 0 0 3px rgba(101,133,245,0.16), inset 0 1px 0 rgba(255,255,255,0.06)',
               }
             : {}),

@@ -9,7 +9,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 
-import { PAY_MODELS } from '../data/payModel'
+import { PAY_MODELS, type PayModelOption } from '../data/payModel'
 import type { PayModel } from '../data/schema'
 import { InfoIcon } from './icons'
 
@@ -17,17 +17,20 @@ export function PayModelPicker({
   value,
   onChange,
   labelledBy,
+  options = PAY_MODELS,
 }: {
   value: PayModel
   onChange: (next: PayModel) => void
   /** The id of the question this answers. */
   labelledBy: string
+  /** The kinds of pay to offer: all of them unless the campaign rules some out. */
+  options?: readonly PayModelOption[]
 }) {
   const [hovered, setHovered] = useState<PayModel | null>(null)
   const [pinned, setPinned] = useState<PayModel | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const tipId = useId()
-  const shown = PAY_MODELS.find((option) => option.id === (pinned ?? hovered)) ?? null
+  const shown = options.find((option) => option.id === (pinned ?? hovered)) ?? null
 
   useEffect(() => {
     if (pinned === null) return
@@ -48,7 +51,7 @@ export function PayModelPicker({
   return (
     <div ref={root} className="relative">
       <div role="radiogroup" aria-labelledby={labelledBy} className="flex flex-wrap gap-2">
-        {PAY_MODELS.map((option) => {
+        {options.map((option) => {
           const on = option.id === value
           const open = shown?.id === option.id
           return (

@@ -79,8 +79,9 @@ create type batch_stage as enum ('planned', 'filmed', 'edited');
 create type pay_model as enum ('base', 'cpm', 'ad_spend', 'gmv', 'base_cpm');
 
 -- What kind of campaign it is (campaigns.kind): media maxing, posted on his
--- own accounts, or Trybe, videos sent to the brand with no account at all.
-create type campaign_kind as enum ('media_maxing', 'trybe');
+-- own accounts; Trybe, videos sent to the brand with no account at all; base
+-- UGC, a fixed amount for every video; or a retainer, a fixed amount a month.
+create type campaign_kind as enum ('media_maxing', 'trybe', 'base', 'retainer');
 
 -- ---------------------------------------------------------------------------
 -- Campaigns
@@ -194,7 +195,9 @@ create table campaigns (
   -- has no accounts, nothing on POST and nothing going out - and is never
   -- told to add accounts. Every campaign before this column posted on his
   -- accounts, so all of them are 'media_maxing'. Set by him, never inferred
-  -- from a campaign having no accounts.
+  -- from a campaign having no accounts. Base UGC and retainers are posted on
+  -- his accounts too; a retainer's pay is monthly_pay_override_cents, never an
+  -- estimate from pay_per_video_cents.
   kind campaign_kind not null default 'media_maxing',
   -- What 1,000 views pay, in cents. Null: not saved yet.
   cpm_cents integer default null check (cpm_cents is null or cpm_cents >= 0),

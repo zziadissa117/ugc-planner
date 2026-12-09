@@ -4,7 +4,7 @@
 
 import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { batchRows, batchTotals, daysIn, lastPress, openBatch, planRows, shareOfWeek, tallies } from './batch'
 import { DataError, LocalAdapter } from './local/LocalAdapter'
@@ -191,6 +191,10 @@ describe('a batch in progress', () => {
   })
 
   it('ends early or on its own after its last day, and starting another ends the open one', async () => {
+    // startBatch ends a batch still open today, by the real clock: the day
+    // has to be inside the first one. Only Date, so IndexedDB keeps running.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 3, 12) })
+    onTestFinished(() => void vi.useRealTimers())
     const { batch, pumpfun } = await started()
     expect(openBatch(await adapter.listBatches(), SUNDAY)?.id).toBe(batch.id)
     // The day after its last day it is over without anything being written.

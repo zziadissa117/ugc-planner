@@ -12,6 +12,7 @@ import { LocalDatabase } from './local/db'
 import { LocalAdapter } from './local/LocalAdapter'
 import { boardsForToday, tallyBoards } from './posting'
 import type { Campaign } from './schema'
+import { campaignEarnings, campaignsWithoutRate, payTerms, totalEarnings } from '../money'
 
 const USER = '11111111-1111-4111-8111-111111111111'
 let adapter: LocalAdapter
@@ -71,5 +72,28 @@ describe('a Trybe campaign', () => {
       to: new Date(2026, 11, 3),
     })
     expect(rows.map((r) => r.name)).toEqual(['Pump'])
+  })
+})
+
+describe('base UGC and a retainer', () => {
+  it('are posted on his accounts, like media maxing', async () => {
+    const base = await make('Base brand', { kind: 'base' })
+    const retainer = await make('Pump', { kind: 'retainer' })
+    const boards = boardsForToday([base, retainer], [], [], [])
+    expect(boards.map((b) => b.campaign.name).sort()).toEqual(['Base brand', 'Pump'])
+  })
+
+  it('pays a retainer the month he typed', async () => {
+    const pump = await make('Pump', { kind: 'retainer', pay_per_video_cents: null, monthly_pay_override_cents: 150000 })
+    expect(campaignEarnings(pump)).toEqual({ dayCents: 5000, weekCents: 35000, monthCents: 150000 })
+    expect(payTerms(pump)).toBe('$1500.00 a month')
+  })
+
+  it('never works a retainer out from a rate: with no month it is not saved yet, not posts x rate', async () => {
+    const pump = await make('Pump', { kind: 'retainer', pay_per_video_cents: 2000 })
+    expect(campaignEarnings(pump)).toBeNull()
+    expect(payTerms(pump)).toBeNull()
+    expect(totalEarnings([pump]).monthCents).toBe(0)
+    expect(campaignsWithoutRate([pump]).map((c) => c.name)).toEqual(['Pump'])
   })
 })

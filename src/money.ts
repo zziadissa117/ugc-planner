@@ -28,6 +28,7 @@
 
 import type { Campaign, CampaignAccount } from './data'
 import { canPostFrom } from './data'
+import { isRetainer } from './data/campaignKind'
 import { deliverableCents, paysPerPlatform } from './data/earnings'
 import { baseRateCents, formatBps, hasBasePay, hasCpm, isShare, paysOnResults, shareOf } from './data/payModel'
 
@@ -75,11 +76,13 @@ export function payingPlatforms(
  *  pay separately) times the posts the campaign owes a week. Null rather than
  *  zero: a campaign whose rate nobody has typed yet pays an unknown amount,
  *  and showing $0.00 would be a claim about his earnings rather than a gap in
- *  what the app was told. */
+ *  what the app was told. Null for a retainer too: it pays the month he
+ *  typed, and posts times a rate would be a different deal. */
 export function weeklyEarningsCents(
   campaign: Campaign,
   accounts: readonly CampaignAccount[] = [],
 ): number | null {
+  if (isRetainer(campaign)) return null
   const each = deliverableCents(campaign, accounts)
   if (each === null) return null
   return each * campaign.posts_per_week
@@ -227,8 +230,8 @@ export function totalEarnings(
   )
 }
 
-/** Campaigns with no figure because the pay per video was never typed - no
- *  rate, and no month he has corrected. */
+/** Campaigns with no figure because the pay was never typed - no rate, and no
+ *  month he has given (for a retainer, the month is the pay). */
 export function campaignsWithoutRate(
   campaigns: readonly Campaign[],
   accounts: readonly CampaignAccount[] = [],
@@ -257,10 +260,12 @@ export function resultsTerms(campaign: Campaign): string | null {
 }
 
 /** The whole deal in a few words - "$35.00 a post", "$35.00 a post + $2.00
- *  CPM", "10% of GMV" - or null when nothing about its pay is saved yet. */
+ *  CPM", "10% of GMV", "$1500.00 a month" for a retainer - or null when
+ *  nothing about its pay is saved yet. */
 export function payTerms(campaign: Campaign): string | null {
-  const rate = baseRateCents(campaign)
-  const base = rate === null ? null : `${formatCents(rate)} a post`
+  const retainer = isRetainer(campaign)
+  const fixed = retainer ? campaign.monthly_pay_override_cents : baseRateCents(campaign)
+  const base = fixed == null ? null : `${formatCents(fixed)} ${retainer ? 'a month' : 'a post'}`
   const results = resultsTerms(campaign)
   if (base === null && !paysOnResults(campaign)) return null
   return [base, results].filter((part): part is string => part !== null).join(' + ')

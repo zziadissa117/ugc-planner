@@ -6,7 +6,7 @@ import { CARD_CLASS, buttonClass } from '../components/styles'
 import { Card, ScreenHeader, SectionLabel } from '../components/ui'
 import type { Campaign, CampaignAccount } from '../data'
 import { hasAccountsAdded } from '../data/accountsAdded'
-import { isTrybe } from '../data/campaignKind'
+import { isRetainer, isTrybe } from '../data/campaignKind'
 import { recordingGroups } from '../data/campaignOrder'
 import { useData } from '../data/useData'
 import { useLoaded } from '../data/useLoaded'
@@ -230,6 +230,8 @@ function MoneySummary({
 }) {
   const totals = totalEarnings(campaigns, accounts)
   const unrated = campaignsWithoutRate(campaigns, accounts)
+  // What is missing, by name: a retainer has a month, the rest a rate.
+  const unsaved = unrated.every(isRetainer) ? 'monthly pay' : unrated.some(isRetainer) ? 'pay' : 'pay per video'
   const onResults = campaignsPaidOnResults(campaigns)
   // Each campaign with a month to its name, biggest first.
   const shares = campaigns
@@ -295,7 +297,7 @@ function MoneySummary({
 
       {unrated.length > 0 ? (
         <p className="meta text-state-later">
-          {unrated.length === 1 ? `${unrated[0].name} has` : `${unrated.length} campaigns have`} no pay per video
+          {unrated.length === 1 ? `${unrated[0].name} has` : `${unrated.length} campaigns have`} no {unsaved}{' '}
           saved, so {unrated.length === 1 ? "it isn't" : "they aren't"} counted.
         </p>
       ) : null}

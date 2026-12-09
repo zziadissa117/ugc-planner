@@ -6,7 +6,7 @@
 // for each account under a red warning. One Save writes it all together.
 
 import 'fake-indexeddb/auto'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { IDBFactory } from 'fake-indexeddb'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -452,5 +452,59 @@ describe('Trybe or media maxing', () => {
     const campaign = await saved()
     expect(campaign.kind).toBe('trybe')
     expect(await adapter.listCampaignAccounts(campaign.id)).toEqual([])
+  })
+})
+
+describe('base UGC and retainer', () => {
+  it('offers all four kinds', () => {
+    renderForm()
+    const kinds = within(screen.getByRole('radiogroup', { name: 'What kind of campaign?' })).getAllByRole('radio')
+    expect(kinds.map((k) => k.getAttribute('aria-label'))).toEqual(['Media maxing', 'Trybe', 'Base UGC', 'Retainer'])
+  })
+
+  it('asks what a month pays for a retainer, and nothing about pay per video', async () => {
+    const user = userEvent.setup()
+    renderForm()
+    await user.type(screen.getByLabelText('Campaign name'), 'Pump')
+    // Typed before he chose Retainer: not part of a retainer.
+    await user.type(screen.getByLabelText('Pay per video'), '35')
+    await user.click(screen.getByRole('radio', { name: 'Retainer' }))
+    expect(screen.queryByLabelText('Pay per video')).toBeNull()
+    expect(screen.queryByRole('radio', { name: 'CPM' })).toBeNull()
+    expect(screen.getByRole('group', { name: 'Platforms' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('radio', { name: '1 a day' }))
+    await user.type(screen.getByLabelText('Retainer - what a month pays'), 'lots')
+    expect(screen.getByRole('button', { name: 'Save campaign' })).toBeDisabled()
+    await user.clear(screen.getByLabelText('Retainer - what a month pays'))
+    await user.type(screen.getByLabelText('Retainer - what a month pays'), '1500')
+    await user.click(screen.getByRole('button', { name: 'Save campaign' }))
+    expect(await saved()).toMatchObject({
+      kind: 'retainer',
+      monthly_pay_override_cents: 150000,
+      pay_model: 'base',
+      pay_per_video_cents: null,
+    })
+  })
+
+  it('offers only fixed pay for base UGC, and drops a kind of pay that does not fit', async () => {
+    const user = userEvent.setup()
+    renderForm()
+    await user.type(screen.getByLabelText('Campaign name'), 'Brand')
+    await user.click(screen.getByRole('radio', { name: '% of GMV' }))
+    await user.click(screen.getByRole('radio', { name: 'Base UGC' }))
+    const pay = within(screen.getByRole('radiogroup', { name: 'How do you get paid?' })).getAllByRole('radio')
+    expect(pay.map((p) => p.textContent)).toEqual(['Base', 'Base + CPM'])
+
+    await user.type(screen.getByLabelText('Pay per video'), '40')
+    await user.click(screen.getByRole('radio', { name: '1 a day' }))
+    await user.click(screen.getByRole('button', { name: 'Save campaign' }))
+    expect(await saved()).toMatchObject({
+      kind: 'base',
+      pay_model: 'base',
+      pay_per_video_cents: 4000,
+      share_bps: null,
+      monthly_pay_override_cents: null,
+    })
   })
 })

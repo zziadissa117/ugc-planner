@@ -1,10 +1,11 @@
 // A new campaign, typed in on one page.
 //
 // No brief or contract upload any more: he types the deal in. The name,
-// whether it is media maxing or Trybe (videos sent to the brand: no accounts,
-// so no platforms or logins are asked), how it pays (Base, CPM, % of ad
-// spend, % of GMV or Base + CPM, and the amounts for the one picked), how
-// many videos, whether they have to be high quality (a
+// what kind it is - media maxing, Trybe (videos sent to the brand: no
+// accounts, so no platforms or logins are asked), base UGC or a retainer -
+// how it pays (Base, CPM, % of ad spend, % of GMV or Base + CPM, and the
+// amounts for the one picked; base UGC offers only Base and Base + CPM, and a
+// retainer asks only what a month pays), how many videos, whether they have to be high quality (a
 // minimum number of views), where they go, and the login for each account -
 // asked for right here, under a red warning, because a campaign nobody can
 // log into is the one that gets left until it is too late.
@@ -30,7 +31,7 @@ import { Button, ScreenHeader, SectionLabel } from '../components/ui'
 import { parseCount, parseDollarsToCents, saveFieldValue } from '../data/campaignFields'
 import { CAMPAIGN_KINDS } from '../data/campaignKind'
 import { plainError } from '../data/errorText'
-import { hasBasePay, hasCpm, isShare, parsePercentToBps, shareOf } from '../data/payModel'
+import { PAY_MODELS, hasBasePay, hasCpm, isShare, parsePercentToBps, shareOf } from '../data/payModel'
 import type { CampaignKind, PayModel } from '../data/schema'
 import { useData } from '../data/useData'
 import { parseViews } from '../data/views'
@@ -47,6 +48,9 @@ const VOLUMES: { id: Volume; title: string }[] = [
 /** Where Unlimited starts: his number, from when he set this screen out. */
 const UNLIMITED_PER_DAY = 10
 
+/** Base UGC is paid per video, so only the kinds of pay with a fixed amount. */
+const BASE_PAY_MODELS = PAY_MODELS.filter((option) => hasBasePay({ pay_model: option.id }))
+
 /** One account, as typed. Becomes a campaign_accounts row on Save. */
 interface AccountDraft {
   platform: string
@@ -61,7 +65,8 @@ export function NewCampaign() {
 
   const [name, setName] = useState('')
   const [kind, setKind] = useState<CampaignKind>('media_maxing')
-  const [payModel, setPayModel] = useState<PayModel>('base')
+  const [pickedPay, setPickedPay] = useState<PayModel>('base')
+  const [monthly, setMonthly] = useState('')
   const [rate, setRate] = useState('')
   const [cpm, setCpm] = useState('')
   const [share, setShare] = useState('')
@@ -76,11 +81,18 @@ export function NewCampaign() {
 
   // Only the amounts the kind of pay uses: one typed under another kind and
   // left behind is not part of this deal.
+  const trybe = kind === 'trybe'
+  const retainer = kind === 'retainer'
+  // A retainer is paid by the month, and base UGC always has a fixed amount
+  // per video: a kind of pay picked before that does not fit is not used.
+  const payModel: PayModel =
+    retainer || (kind === 'base' && !hasBasePay({ pay_model: pickedPay })) ? 'base' : pickedPay
   const paid = { pay_model: payModel }
-  const usesRate = hasBasePay(paid)
+  const monthlyCents = !retainer || monthly.trim() === '' ? null : parseDollarsToCents(monthly)
+  const monthlyInvalid = retainer && monthly.trim() !== '' && monthlyCents === null
+  const usesRate = !retainer && hasBasePay(paid)
   const usesCpm = hasCpm(paid)
   const usesShare = isShare(paid)
-  const trybe = kind === 'trybe'
   const cents = !usesRate || rate.trim() === '' ? null : parseDollarsToCents(rate)
   const rateInvalid = usesRate && rate.trim() !== '' && cents === null
   const cpmCents = !usesCpm || cpm.trim() === '' ? null : parseDollarsToCents(cpm)
@@ -95,6 +107,7 @@ export function NewCampaign() {
   // is not one is refused rather than guessed at.
   const missing: string[] = []
   if (name.trim() === '') missing.push('the campaign name')
+  if (monthlyInvalid) missing.push('the retainer as an amount')
   if (rateInvalid) missing.push('pay per video as an amount')
   if (cpmInvalid) missing.push('the CPM as an amount')
   if (shareInvalid) missing.push('the percentage as a number')
@@ -136,6 +149,7 @@ export function NewCampaign() {
           pay_model: payModel,
           cpm_cents: cpmCents,
           share_bps: shareBps,
+          monthly_pay_override_cents: monthlyCents,
           cycle_size: null,
           posts_per_week: day * 7,
           min_views: views,
@@ -205,7 +219,22 @@ export function NewCampaign() {
       <Question label="How do you get paid?" group>
         {(id) => (
           <>
-            <PayModelPicker value={payModel} onChange={setPayModel} labelledBy={id} />
+            {retainer ? (
+              <AmountBox
+                label="Retainer - what a month pays"
+                hint="Leave it empty if you don't know it yet."
+                value={monthly}
+                onChange={setMonthly}
+                invalid={monthlyInvalid ? 'Enter an amount like 1000 or 1500.50.' : null}
+              />
+            ) : (
+              <PayModelPicker
+                value={payModel}
+                onChange={setPickedPay}
+                labelledBy={id}
+                options={kind === 'base' ? BASE_PAY_MODELS : PAY_MODELS}
+              />
+            )}
             {usesRate ? (
               <AmountBox
                 label="Pay per video"

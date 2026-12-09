@@ -251,6 +251,14 @@ describe('the money at the bottom', () => {
     expect(screen.getByText(/Mystery has no pay per video saved/)).toBeInTheDocument()
   })
 
+  it('asks a retainer for its monthly pay, not a pay per video', async () => {
+    await makeCampaign({ name: 'Pump', kind: 'retainer', pay_per_video_cents: null })
+    await renderCampaigns()
+    await tile('Pump')
+
+    expect(screen.getByText(/Pump has no monthly pay saved/)).toBeInTheDocument()
+  })
+
   it('leaves archived campaigns out', async () => {
     await makeCampaign({ name: 'Inflow' })
     const old = await makeCampaign({ name: 'Old', pay_per_video_cents: 9900 })

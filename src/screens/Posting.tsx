@@ -42,6 +42,7 @@ import { SPRINGS, useSpring } from '../motion'
 import type { Campaign, CampaignAccount, EarningsEvent, SideIncome, Video, VideoPost } from '../data'
 import { localToday } from '../data'
 import { earnedOnDate, payForAccount, paysPerPlatform } from '../data/earnings'
+import { isRetainer } from '../data/campaignKind'
 import { baseRateCents } from '../data/payModel'
 import {
   boardsForToday,
@@ -1023,9 +1024,10 @@ function CampaignBoard({
     campaign,
     rows.map((row) => row.account),
   )
-  // The deal in a few words - "$35.00 a post", "$2.00 CPM", "10% of GMV".
+  // The deal in a few words - "$35.00 a post", "$2.00 CPM", "10% of GMV",
+  // "$1500.00 a month".
   const money = [
-    perPlatform ? ['paid per platform', resultsTerms(campaign)].filter(Boolean).join(' + ') : payTerms(campaign),
+    perPlatform && !isRetainer(campaign) ? ['paid per platform', resultsTerms(campaign)].filter(Boolean).join(' + ') : payTerms(campaign),
     made > 0 ? `${formatCents(made)} made` : null,
   ].filter((part): part is string => part !== null)
   // Unchecking a whole day is one tap away from a lot of lost green, so the

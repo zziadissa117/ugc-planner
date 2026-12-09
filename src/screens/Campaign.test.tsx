@@ -727,8 +727,28 @@ describe('a Trybe campaign', () => {
     expect(await screen.findByText(/add your accounts now/i)).toBeInTheDocument()
 
     await user.click(screen.getByText('More'))
-    await user.click(screen.getByRole('button', { name: 'Trybe campaign' }))
+    await user.click(screen.getByRole('button', { name: 'Trybe' }))
     await waitFor(async () => expect((await adapter.getCampaign(campaign.id))?.kind).toBe('trybe'))
     await waitFor(() => expect(screen.queryByText(/add your accounts now/i)).toBeNull())
+  })
+})
+
+describe('a retainer', () => {
+  it('has its month in the terms, and keeps pay per video only as what a tick counts', async () => {
+    const user = userEvent.setup()
+    const campaign = await bareCampaign()
+    await renderCampaign(campaign.id, 'Vertus')
+    await user.click(screen.getByText('More'))
+    await user.click(screen.getByRole('button', { name: 'Retainer' }))
+
+    // $10 x 14 a week is no longer what it pays.
+    await user.click(await screen.findByRole('button', { name: 'Retainer a month' }))
+    expect(screen.getByText('Pays').parentElement!).toHaveTextContent('not saved yet')
+    await user.type(screen.getByRole('textbox', { name: 'Retainer a month' }), '1500{Enter}')
+    await waitFor(() => expect(screen.getByText('Pays').parentElement!).toHaveTextContent('$1500.00 a month'))
+
+    expect(screen.queryByRole('button', { name: 'Pay per video' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'A tick counts' })).toHaveTextContent('$10.00')
+    expect(await adapter.getCampaign(campaign.id)).toMatchObject({ kind: 'retainer', monthly_pay_override_cents: 150000 })
   })
 })

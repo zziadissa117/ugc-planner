@@ -31,6 +31,7 @@ import MIGRATION_0028 from '../../docs/migrations/0028_bottlenecks.sql?raw'
 import MIGRATION_0029 from '../../docs/migrations/0029_warmup_marks.sql?raw'
 import MIGRATION_0030 from '../../docs/migrations/0030_pay_models.sql?raw'
 import MIGRATION_0031 from '../../docs/migrations/0031_campaign_kind.sql?raw'
+import MIGRATION_0032 from '../../docs/migrations/0032_base_and_retainer.sql?raw'
 import SCHEMA_BEFORE_0016 from '../../docs/migrations/fixtures/schema.before-0016.sql?raw'
 
 /** The pieces Supabase supplies that plain Postgres does not. */
@@ -895,6 +896,33 @@ describe('docs/migrations/0031_campaign_kind.sql', () => {
   }, 120_000)
 })
 
+describe('docs/migrations/0032_base_and_retainer.sql', () => {
+  it('adds base and retainer, changes no campaign, and can be run twice', async () => {
+    const full = new PGlite()
+    try {
+      await full.exec(SUPABASE_STUB)
+      await full.exec(`insert into auth.users (id) values ('${USER}')`)
+      await full.exec(SCHEMA)
+      await full.exec(`alter table campaigns drop column kind`)
+      await full.exec(`drop type campaign_kind`)
+      await full.exec(MIGRATION_0031)
+      await full.exec(`insert into campaigns (user_id, name, kind) values ('${USER}', 'Brand', 'trybe')`)
+      await expect(full.exec(`update campaigns set kind = 'retainer'`)).rejects.toThrow()
+      await full.exec(MIGRATION_0032)
+      await full.exec(MIGRATION_0032)
+
+      const rows = await full.query<{ kind: string }>(`select kind from campaigns`)
+      expect(rows.rows).toEqual([{ kind: 'trybe' }])
+      await full.exec(`update campaigns set kind = 'base'`)
+      await full.exec(`update campaigns set kind = 'retainer'`)
+      const values = await full.query<{ v: string }>(`select unnest(enum_range(null::campaign_kind))::text as v`)
+      expect(values.rows.map((r) => r.v)).toEqual(['media_maxing', 'trybe', 'base', 'retainer'])
+    } finally {
+      await full.close()
+    }
+  }, 120_000)
+})
+
 /** auth.uid() the way Supabase defines it - the `sub` claim PostgREST sets on
  *  each request - so a test can act as one user and then another. Plus the
  *  grants Supabase gives `authenticated` on every table, so a refusal below is
@@ -1182,6 +1210,8 @@ describe('docs/migrations/0016_weekly_pay_payouts_earnings.sql', () => {
       await migrated.exec(MIGRATION_0030)
       await migrated.exec(MIGRATION_0031)
       await migrated.exec(MIGRATION_0031)
+      await migrated.exec(MIGRATION_0032)
+      await migrated.exec(MIGRATION_0032)
       // If the migration and schema.sql ever describe different tables, a
       // fresh project and an upgraded one would not be the same project.
       expect((await columns(migrated)).rows).toEqual((await columns(db)).rows)

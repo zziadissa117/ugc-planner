@@ -208,10 +208,14 @@ export const PAY_MODEL_VALUES = [
 export type CampaignKind =
   | 'media_maxing'
   | 'trybe'
+  | 'base'
+  | 'retainer'
 
 export const CAMPAIGN_KIND_VALUES = [
   'media_maxing',
   'trybe',
+  'base',
+  'retainer',
 ] as const satisfies readonly CampaignKind[]
 
 // --- Row types -----------------------------------------------------------

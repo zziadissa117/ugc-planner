@@ -30,7 +30,7 @@ import type {
 } from '../data'
 import { PAYOUT_SCHEDULE_VALUES, localToday } from '../data'
 import { centsToDollarsInput, parseCount, parseDollarsToCents, saveFieldValue } from '../data/campaignFields'
-import { isTrybe } from '../data/campaignKind'
+import { CAMPAIGN_KINDS, isRetainer, isTrybe, kindOf } from '../data/campaignKind'
 import { deliverableCents, paysPerPlatform } from '../data/earnings'
 import {
   bpsToPercentInput,
@@ -44,6 +44,7 @@ import {
   shareOf,
 } from '../data/payModel'
 import { PAYOUT_SCHEDULE_LABELS, formatDay, payoutStatus } from '../data/payouts'
+import type { CampaignKind } from '../data/schema'
 import { useData } from '../data/useData'
 import { formatViews, parseViews } from '../data/views'
 import { GENERATION_BRIEF_KEY } from '../hooks/generateHooks'
@@ -182,9 +183,22 @@ export function Campaign() {
       <div className="flex flex-col gap-3">
         <SectionLabel>Terms</SectionLabel>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {isRetainer(campaign) ? (
+            <InlineEdit
+              label="Retainer a month"
+              display={campaign.monthly_pay_override_cents == null ? null : formatCents(campaign.monthly_pay_override_cents)}
+              initial={campaign.monthly_pay_override_cents == null ? '' : centsToDollarsInput(campaign.monthly_pay_override_cents)}
+              parse={parseDollarsToCents}
+              allowEmpty
+              inputMode="decimal"
+              invalid="Enter an amount like 1000 or 1500.50."
+              onSave={(cents) => saveColumn({ monthly_pay_override_cents: cents })}
+            />
+          ) : null}
+          {/* On a retainer this is only what a tick on POST counts for. */}
           {hasBasePay(campaign) ? (
             <InlineEdit
-              label="Pay per video"
+              label={isRetainer(campaign) ? 'A tick counts' : 'Pay per video'}
               display={campaign.pay_per_video_cents === null ? null : formatCents(campaign.pay_per_video_cents)}
               initial={campaign.pay_per_video_cents === null ? '' : centsToDollarsInput(campaign.pay_per_video_cents)}
               parse={parseDollarsToCents}
@@ -284,11 +298,14 @@ export function Campaign() {
             />
           ) : null}
 
-          <MonthlyPay
-            campaign={campaign}
-            accounts={accounts}
-            onSave={(cents) => saveColumn({ monthly_pay_override_cents: cents })}
-          />
+          {/* A retainer's month is one of its terms, up top. */}
+          {isRetainer(campaign) ? null : (
+            <MonthlyPay
+              campaign={campaign}
+              accounts={accounts}
+              onSave={(cents) => saveColumn({ monthly_pay_override_cents: cents })}
+            />
+          )}
 
           <PayoutSection
             campaign={campaign}
@@ -304,16 +321,7 @@ export function Campaign() {
             }}
           />
 
-          <SwitchRow
-            on={isTrybe(campaign)}
-            label="Trybe campaign"
-            detail={
-              isTrybe(campaign)
-                ? 'Videos go to the brand: no accounts, not on Post'
-                : 'Posted on your accounts (media maxing)'
-            }
-            onToggle={(on) => saveColumn({ kind: on ? 'trybe' : 'media_maxing' })}
-          />
+          <KindChoice campaign={campaign} onSave={(kind) => saveColumn({ kind })} />
 
           <SwitchRow
             on={campaign.needs_submission}
@@ -608,6 +616,41 @@ function CrossPostPay({
       detail={detail}
       onToggle={ownRates ? async () => undefined : onToggle}
     />
+  )
+}
+
+/** What kind of campaign it is, for one made before there was a choice or
+ *  saved as the wrong one. It changes the kind and no amount. */
+function KindChoice({ campaign, onSave }: { campaign: CampaignRow; onSave: (kind: CampaignKind) => Promise<void> }) {
+  const current = kindOf(campaign)
+  return (
+    <div className="flex flex-col gap-3 border-b border-rule pb-4">
+      <div>
+        <span className="block text-base font-semibold text-text">Kind of campaign</span>
+        <span className="meta block text-state-later">{CAMPAIGN_KINDS.find((option) => option.id === current)?.detail}</span>
+      </div>
+      <div role="group" aria-label="Kind of campaign" className="flex flex-wrap items-center gap-2">
+        {CAMPAIGN_KINDS.map((option) => {
+          const on = option.id === current
+          return (
+            <button
+              key={option.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => {
+                if (!on) void onSave(option.id)
+              }}
+              className={[
+                'press min-h-10 rounded-full border px-4 text-sm font-semibold transition-colors duration-200',
+                on ? 'border-brand/70 bg-brand/10 text-text' : 'border-edge text-state-later hover:text-text',
+              ].join(' ')}
+            >
+              {option.label}
+            </button>
+          )
+        })}
+      </div>
+    </div>
   )
 }
 

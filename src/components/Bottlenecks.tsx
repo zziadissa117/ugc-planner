@@ -75,7 +75,7 @@ export function Bottlenecks() {
             maxLength={BOTTLENECK_MAX_LENGTH}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            className={`${INPUT_CLASS} min-w-0 flex-1 text-base`}
+            className={`${INPUT_CLASS} min-w-0 flex-1 text-base sm:max-w-xl`}
           />
           <Button type="submit" size="small" variant={draft.trim() ? 'now' : 'quiet'} disabled={!draft.trim()}>
             Add

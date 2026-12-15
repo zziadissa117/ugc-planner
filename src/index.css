@@ -62,10 +62,11 @@
      often with the phone propped against something. */
   --spacing-tap: 3.5rem;
 
-  /* The space down each side of every screen. 1rem on a phone, then growing
-     with the window (about 65px at 1440) to 6rem: full width read as
-     stretched with nothing at the sides - "leave still a small space". */
-  --spacing-gutter: clamp(1rem, 6vw - 1.25rem, 6rem);
+  /* The space down each side of every screen. 1rem on a phone, growing with
+     the window, and from then on whatever centers a page of 64rem: across
+     the whole of a wide screen everything was too far apart - "the whole
+     screen feels extremely stretched... things are just not proportional". */
+  --spacing-gutter: max(1rem, 6vw - 1.25rem, (100vw - 64rem) / 2);
 
   /* 1100px: where the Post screen has room to put the day's count in a
      column beside the campaigns. */

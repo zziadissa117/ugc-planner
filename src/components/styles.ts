@@ -55,7 +55,7 @@ export const INPUT_CLASS =
 
 /** A section: flat and as wide as the page, with a hairline above it and
  *  nothing else - no box, no background, no corners, no shadow. He asked for
- *  it: "full width only and no more cards". It keeps the name it had when it
+ *  it: "no more cards how i dont like em". It keeps the name it had when it
  *  was a box. A section under a SectionLabel needs none of this: the label
  *  already runs a hairline across the page. */
 export const CARD_CLASS = 'border-t border-edge'

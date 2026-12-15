@@ -67,7 +67,7 @@ export function CampaignNotes() {
         {/* Dense, so an open campaign's notes - a full-width item right
             after its tile - drop under that tile's row and the rest of the
             row stays put. */}
-        <ul className="grid grid-flow-row-dense grid-cols-2 gap-x-4 gap-y-3 pt-1 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+        <ul className="grid grid-flow-row-dense grid-cols-2 gap-x-4 gap-y-3 pt-1 sm:grid-cols-3 lg:grid-cols-4">
           {rows.map((row) => (
             <NotesTile
               key={row.campaign.id}

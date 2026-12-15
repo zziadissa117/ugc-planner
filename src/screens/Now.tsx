@@ -127,19 +127,25 @@ export function Now() {
 
       <CampaignNotes />
 
-      <ScreenHeader
-        kicker="Today"
-        title={headline(sessions)}
-        meta={now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}
-      />
+      {/* Two by two on a wide screen, so a timer and its button stay close
+          together; one under the other on a phone, in the same order. */}
+      <div className="flex flex-col gap-8 wide:grid wide:grid-cols-2 wide:items-start wide:gap-x-12 wide:gap-y-10">
+        <div className="flex min-w-0 flex-col gap-8">
+          <ScreenHeader
+            kicker="Today"
+            title={headline(sessions)}
+            meta={now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}
+          />
 
-      <TodaySessions blocks={blocks} sessions={sessions} now={now} />
+          <TodaySessions blocks={blocks} sessions={sessions} now={now} />
+        </div>
 
-      <TrybeTimer minutes={trybeMinutes(minutesPerDay)} now={now} lit={recordingNow} />
+        <TrybeTimer minutes={trybeMinutes(minutesPerDay)} now={now} lit={recordingNow} />
 
-      <WarmupCountdown />
+        <WarmupCountdown />
 
-      <HookGeneration />
+        <HookGeneration />
+      </div>
     </section>
   )
 }

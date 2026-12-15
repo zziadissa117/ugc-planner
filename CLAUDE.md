@@ -221,7 +221,7 @@ sales-call deck brought up to date (spec: the cutter repo's
 `docs/UGC_ROADMAP_STYLE.md`): near-black #0A0B0E with the deck's blue glow and
 a faint dot grid behind the top of each screen, the UGC Roadmap logo top-left,
 spaced blue capitals (`.kicker`) over bold cream titles (`.display`, #F4F3EF),
-grey body text (#B9BCC4), flat full-width sections under a hairline
+grey body text (#B9BCC4), flat sections under a hairline
 (`Card` / `CARD_CLASS`), one blue gradient pill for the main action
 (`buttonClass('now')`), quiet outlined pills for the rest, inputs that turn
 blue on focus. Big tabular numbers are still each screen's headline
@@ -229,23 +229,30 @@ blue on focus. Big tabular numbers are still each screen's headline
 black). That one had no cards either, but this is not it coming back: the
 ground, the glow, the blue and the titles stay the deck's.
 
-**No cards, and full width.** He asked for both: "full width only and no more
-cards how i dont like em". Every screen uses the whole browser width (`w-full`
-inside `main`'s `px-gutter`, never a centered `max-w-*` column), and a section
-is flat: no box, no background, no rounded corners, no shadow, at most a
+**No cards, and one page width.** "No more cards how i dont like em": a section
+is flat - no box, no background, no rounded corners, no shadow, at most a
 hairline above it. `CARD_CLASS` keeps its name and is only that hairline;
 under a `SectionLabel`, which already draws one, a section needs nothing. A
 cell of a grid (a campaign, a term of the deal) is a hairline down its left
-side, blue when it is open (`TILE_CLASS`, `TILE_ON_CLASS`). The gutter
-(`--spacing-gutter`) is 1rem on a phone and grows to 6rem, because with nothing
-at the sides he found it "PACKED", like "stretch res": "leave still a small
-space on the sides just a small one". Use the width with
-more columns, not longer buttons: cap a main button at `sm:max-w-md`. Still
-boxes, because they are things to tap or type in or they float over the page:
-tick boxes, pills, inputs, the calendar's events, `Sheet`, the Post toast.
-Still centered: the brand pages (`roadmap.tsx`: the welcome and the quiz), and
-the five tabs, grouped in the middle of their full-width bar because he found
-them too far apart.
+side, blue when it is open (`TILE_CLASS`, `TILE_ON_CLASS`).
+
+Every screen, the header and the strips share one page: 64rem, centered, the
+same on every tab so nothing jumps. It comes from the side space alone
+(`--spacing-gutter`, `px-gutter`: 1rem on a phone, growing with the window),
+so a section is `w-full` and never sets a page width of its own, and a piece
+that runs to the edges pulls out by `-mx-gutter`. Full browser width was tried
+at his request and did not last: "the whole screen feels extremely stretched
+... things are just not proportional and the dimensions don't make sense".
+Keep things that belong together close: on a wide screen (`wide:`) pair short
+sections side by side rather than stretching one (TODAY's timers, the money on
+CAMPAIGNS, a batch row), three or four tiles across, a text box at
+`sm:max-w-xl`, a main button at `sm:max-w-md`.
+
+Still boxes, because they are things to tap or type in or they float over the
+page: tick boxes, pills, inputs, the calendar's events, `Sheet`, the Post
+toast. The five tabs sit together in the middle of their bar, which does run
+the full width. The brand pages (`roadmap.tsx`: the welcome and the quiz) have
+their own centered page.
 
 **POST is a split view**, the one he picked of three ("B is good"): from 1100px
 wide (`wide:`) the day's count, its bar and the money hold still in a column on

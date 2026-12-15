@@ -2,7 +2,7 @@
 //
 // The look is the UGC Roadmap deck's, the same as the onboarding quiz
 // (roadmap.tsx): near-black with a blue glow, spaced blue capitals over bold
-// cream titles, flat full-width sections, blue pill buttons. These used to be
+// cream titles, flat sections, blue pill buttons. These used to be
 // re-typed on every screen as long class strings, a little differently each
 // time. One copy here means one place to get it right.
 //
@@ -78,7 +78,7 @@ export function SectionLabel({
   )
 }
 
-/** A flat, full-width section under a hairline - see CARD_CLASS. */
+/** A flat section under a hairline - see CARD_CLASS. */
 export function Card({ children, className = '', ...rest }: { children: ReactNode; className?: string } & Omit<ComponentProps<'div'>, 'children'>) {
   return (
     <div className={`${CARD_CLASS} ${className}`} {...rest}>

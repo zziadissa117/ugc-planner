@@ -375,7 +375,7 @@ function Overview({
           {best.length > 0 ? (
             <section aria-label="Best videos" className="flex flex-col gap-4">
               <SectionLabel>Best videos</SectionLabel>
-              <ul className="-mx-gutter grid snap-x auto-cols-[31%] grid-flow-col gap-3 overflow-x-auto px-gutter pb-1 [scrollbar-width:none] sm:mx-0 sm:grid-flow-row sm:grid-cols-5 sm:overflow-visible lg:grid-cols-8 sm:px-0 [&::-webkit-scrollbar]:hidden">
+              <ul className="-mx-gutter grid snap-x auto-cols-[31%] grid-flow-col gap-3 overflow-x-auto px-gutter pb-1 [scrollbar-width:none] sm:mx-0 sm:grid-flow-row sm:grid-cols-5 sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
                 {best.map((video, index) => (
                   <li key={video.id} className="settle-in snap-start" style={{ '--i': index } as CSSProperties}>
                     <VideoTile video={video} context={nameOf(video)} />
@@ -625,7 +625,7 @@ function Standouts({ title, videos, onNote }: { title: string; videos: readonly 
       <h3 id={id} className="label text-state-later">
         {title}
       </h3>
-      <ul aria-labelledby={id} className="grid grid-cols-3 gap-3 lg:grid-cols-4 xl:grid-cols-5">
+      <ul aria-labelledby={id} className="grid grid-cols-3 gap-3 lg:grid-cols-4">
         {videos.map((video, index) => (
           <li key={video.id} className="settle-in" style={{ '--i': index } as CSSProperties}>
             <VideoTile video={video} onNote={onNote ? () => onNote(video) : undefined} />
@@ -643,7 +643,7 @@ function VideoGrid({ videos }: { videos: readonly IdeateVideo[] }) {
   return (
     <section aria-label="Videos" className="flex flex-col gap-4">
       <SectionLabel trailing={count(videos.length)}>Videos</SectionLabel>
-      <ul className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-8">
+      <ul className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:grid-cols-6">
         {visible.map((video, index) => (
           <li key={video.id} className="settle-in" style={{ '--i': index % PAGE } as CSSProperties}>
             <VideoTile video={video} />

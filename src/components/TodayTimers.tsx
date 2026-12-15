@@ -159,7 +159,7 @@ export function TrybeTimer({ minutes, now, lit }: { minutes: number; now: Date; 
 
       {timer ? <CountdownBar left={clock.left} total={clock.total} done={clock.done} /> : null}
 
-      <Button variant={clock.running ? 'now' : 'quiet'} size="big" onClick={() => void plusOne()} aria-label="+1 video" className="sm:max-w-md">
+      <Button variant={clock.running ? 'now' : 'quiet'} size="big" onClick={() => void plusOne()} aria-label="+1 video" className="sm:max-w-md wide:max-w-none">
         <PlusIcon className="h-6 w-6" strokeWidth={2} />1 video
       </Button>
 
@@ -211,7 +211,7 @@ export function WarmupCountdown() {
     )
   } else {
     body = (
-      <div className="grid grid-cols-4 gap-2 sm:max-w-md">
+      <div className="grid grid-cols-4 gap-2 sm:max-w-md wide:max-w-none">
         {WARMUP_PRESETS.map((minutes) => (
           <button
             key={minutes}

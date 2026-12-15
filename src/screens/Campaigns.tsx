@@ -121,7 +121,7 @@ function Group({
   return (
     <div className="flex flex-col gap-3">
       <SectionLabel trailing={campaigns.length}>{label}</SectionLabel>
-      <ul className="grid grid-cols-2 gap-x-4 gap-y-7 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-7 md:grid-cols-3 lg:grid-cols-4">
         {campaigns.map((campaign, index) => (
           <li key={campaign.id} className="settle-in flex" style={{ '--i': offset + index } as CSSProperties}>
             <CampaignTile campaign={campaign} accounts={accounts} />
@@ -242,7 +242,10 @@ function MoneySummary({
   return (
     <section className="flex flex-col gap-3" aria-label="Money">
       <SectionLabel>Money</SectionLabel>
-      <div className="flex flex-col gap-6 pt-2">
+      {/* Wide, the figures on the left and each campaign's share beside them,
+          so a bar stays the length of something you can compare. */}
+      <div className="flex flex-col gap-6 pt-2 wide:grid wide:grid-cols-2 wide:items-start wide:gap-x-12">
+        <div className="flex min-w-0 flex-col gap-6">
           <div>
             <p className="kicker">Signed contracts</p>
             <p className="numeric mt-3 font-bold leading-none text-text" style={{ fontSize: 'clamp(2.5rem, 12vw, 3.5rem)' }}>
@@ -258,9 +261,10 @@ function MoneySummary({
             <Stat label="Finish all your posts" cents={totals.dayCents} per="a day" />
             <Stat label="Every week" cents={totals.weekCents} per="a week" />
           </dl>
+        </div>
 
           {shares.length > 0 ? (
-            <div className="flex flex-col gap-3 border-t border-rule pt-5">
+            <div className="flex min-w-0 flex-col gap-3 border-t border-rule pt-5 wide:border-t-0 wide:pt-0">
               <p className="label text-state-later">By campaign</p>
               <ul aria-label="By campaign" className="flex flex-col gap-3.5">
                 {shares.map((share, index) => {

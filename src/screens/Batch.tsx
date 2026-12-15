@@ -382,21 +382,24 @@ function CampaignRow({
 
   return (
     <li>
-      <Card className="flex flex-col gap-3 py-4">
-        <div className="flex items-center gap-3">
-          <span className={`min-w-0 flex-1 truncate text-base font-semibold ${done ? 'text-text-dim' : 'text-text'}`}>{campaign.name}</span>
-          {done ? <CheckIcon aria-label="Done" className="draw-check h-5 w-5 shrink-0 text-text" /> : null}
+      {/* Wide, one line: the name, filmed, edited, More. */}
+      <Card className="flex flex-col gap-3 py-4 wide:grid wide:grid-cols-[minmax(0,1fr)_14rem_14rem_4rem] wide:items-center wide:gap-x-4">
+        <div className="flex items-center gap-3 wide:contents">
+          <span className="flex min-w-0 flex-1 items-center gap-3">
+            <span className={`min-w-0 flex-1 truncate text-base font-semibold wide:flex-initial ${done ? 'text-text-dim' : 'text-text'}`}>{campaign.name}</span>
+            {done ? <CheckIcon aria-label="Done" className="draw-check h-5 w-5 shrink-0 text-text" /> : null}
+          </span>
           <button
             type="button"
             aria-expanded={open}
             onClick={() => setOpen((o) => !o)}
-            className="meta shrink-0 rounded-full px-2 py-1 font-semibold text-brand transition-colors duration-200 hover:text-text"
+            className="meta shrink-0 rounded-full px-2 py-1 font-semibold text-brand transition-colors duration-200 hover:text-text wide:order-1 wide:justify-self-end"
           >
             {open ? 'Close' : 'More'}
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-x-4">
+        <div className="grid grid-cols-2 gap-x-4 wide:contents">
           <Stage
             label="Filmed"
             count={tally.filmed}
@@ -417,7 +420,8 @@ function CampaignRow({
         </div>
 
         {open ? (
-          <div className="settle-in flex flex-col gap-2 border-t border-rule pt-3">
+          // Wide, under the counts they change (two of 14rem, More and the gaps).
+          <div className="settle-in flex flex-col gap-2 border-t border-rule pt-3 wide:order-2 wide:col-span-full wide:pl-[calc(100%-34rem)]">
             <Amount
               key={`filmed-${toFilm}`}
               label="Filmed"

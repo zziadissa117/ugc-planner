@@ -193,7 +193,7 @@ export function NewCampaign() {
             value={name}
             onChange={(event) => setName(event.target.value)}
             autoComplete="off"
-            className={`${INPUT_CLASS} w-full text-base`}
+            className={`${INPUT_CLASS} w-full text-base sm:max-w-xl`}
           />
         )}
       </Question>

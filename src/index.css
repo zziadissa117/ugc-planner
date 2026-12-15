@@ -62,8 +62,8 @@
      often with the phone propped against something. */
   --spacing-tap: 3.5rem;
 
-  /* 1100px: where the Post screen has room to put a campaign's name beside
-     its boxes, or the day's count beside the list. */
+  /* 1100px: where the Post screen has room to put the day's count in a
+     column beside the campaigns. */
   --breakpoint-wide: 68.75rem;
 }
 

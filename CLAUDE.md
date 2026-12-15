@@ -242,11 +242,11 @@ boxes, because they are things to tap or type in or they float over the page:
 tick boxes, pills, inputs, the calendar's events, `Sheet`, the Post toast.
 Still centered: the brand pages (`roadmap.tsx`: the welcome and the quiz).
 
-**POST has three layouts until he picks one**: `/post?layout=a` (stacked
-sections, the default), `?layout=b` (split view) and `?layout=c` (grid of
-boxes), pictured in `docs/layout-variations/`. They share every control and
-every write and differ only in where things sit. When he picks, delete the
-other two and the parameter.
+**POST is a split view**, the one he picked of three ("B is good"): from 1100px
+wide (`wide:`) the day's count, its bar and the money hold still in a column on
+the left while the campaigns scroll on the right; narrower, they stack. It has
+no line of instructions under its title - he had "Tick each platform as it goes
+up" removed.
 
 - Build from `src/components/ui.tsx` (screen headers, section labels, flat
   sections, buttons, disclosures, action tiles, state dots) and `styles.ts`

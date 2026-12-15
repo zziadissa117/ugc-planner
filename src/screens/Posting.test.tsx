@@ -606,7 +606,7 @@ describe('the neural view', () => {
     await setUp(1, ['Instagram'])
     renderScreen()
 
-    await screen.findByText(/Tick each platform/)
+    await screen.findByRole('heading', { name: "Today's posts" })
     expect(screen.queryByLabelText('Open the brief for Inflow')).toBeNull()
   })
 
@@ -614,7 +614,7 @@ describe('the neural view', () => {
     const { campaign } = await setUp(1, ['Instagram'])
     const user = userEvent.setup()
     renderScreen()
-    await screen.findByText(/Tick each platform/)
+    await screen.findByRole('heading', { name: "Today's posts" })
 
     await user.click(screen.getByRole('button', { name: 'Switch to the neural view' }))
 
@@ -636,7 +636,7 @@ describe('the neural view', () => {
     await setUp(3, ['Instagram'])
     const user = userEvent.setup()
     renderScreen()
-    await screen.findByText(/Tick each platform/)
+    await screen.findByRole('heading', { name: "Today's posts" })
 
     await user.click(screen.getByRole('button', { name: 'Switch to the neural view' }))
 
@@ -647,7 +647,7 @@ describe('the neural view', () => {
     await setUp(1, ['Instagram'])
     const user = userEvent.setup()
     const first = renderScreen()
-    await screen.findByText(/Tick each platform/)
+    await screen.findByRole('heading', { name: "Today's posts" })
     await user.click(screen.getByRole('button', { name: 'Switch to the neural view' }))
     await screen.findByRole('button', { name: 'Switch to the list view' })
     first.unmount()
@@ -660,7 +660,7 @@ describe('the neural view', () => {
     const { campaign } = await setUp(1, ['Instagram'])
     const user = userEvent.setup()
     renderScreen()
-    await screen.findByText(/Tick each platform/)
+    await screen.findByRole('heading', { name: "Today's posts" })
     await user.click(screen.getByRole('button', { name: 'Switch to the neural view' }))
     await screen.findByRole('button', { name: 'Switch to the list view' })
 
@@ -734,7 +734,7 @@ describe('the neural view', () => {
     })
     const user = userEvent.setup()
     renderScreen()
-    await screen.findByText(/Tick each platform/)
+    await screen.findByRole('heading', { name: "Today's posts" })
     await user.click(screen.getByRole('button', { name: 'Switch to the neural view' }))
 
     expect(await screen.findByRole('link', { name: 'Open the brief for Brand new' })).toBeInTheDocument()

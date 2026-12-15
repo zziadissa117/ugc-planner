@@ -307,7 +307,7 @@ function CampaignPicker({
     <div
       role="tablist"
       aria-label="Campaign"
-      className="-mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden"
+      className="-mx-gutter flex gap-2 overflow-x-auto px-gutter py-0.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden"
     >
       {options.map((option) => {
         const on = option.key === selected
@@ -375,7 +375,7 @@ function Overview({
           {best.length > 0 ? (
             <section aria-label="Best videos" className="flex flex-col gap-4">
               <SectionLabel>Best videos</SectionLabel>
-              <ul className="-mx-4 grid snap-x auto-cols-[31%] grid-flow-col gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid-flow-row sm:grid-cols-5 sm:overflow-visible lg:grid-cols-8 sm:px-0 [&::-webkit-scrollbar]:hidden">
+              <ul className="-mx-gutter grid snap-x auto-cols-[31%] grid-flow-col gap-3 overflow-x-auto px-gutter pb-1 [scrollbar-width:none] sm:mx-0 sm:grid-flow-row sm:grid-cols-5 sm:overflow-visible lg:grid-cols-8 sm:px-0 [&::-webkit-scrollbar]:hidden">
                 {best.map((video, index) => (
                   <li key={video.id} className="settle-in snap-start" style={{ '--i': index } as CSSProperties}>
                     <VideoTile video={video} context={nameOf(video)} />

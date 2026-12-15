@@ -37,7 +37,7 @@ export function Hooks() {
       ) : (
         <>
           {campaigns.length > 1 ? (
-            <div role="tablist" aria-label="Campaign" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+            <div role="tablist" aria-label="Campaign" className="-mx-gutter flex gap-2 overflow-x-auto px-gutter pb-1 [scrollbar-width:none]">
               {campaigns.map((c) => {
                 const on = c.id === campaign.id
                 return (

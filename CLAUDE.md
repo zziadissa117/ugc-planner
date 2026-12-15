@@ -231,12 +231,15 @@ ground, the glow, the blue and the titles stay the deck's.
 
 **No cards, and full width.** He asked for both: "full width only and no more
 cards how i dont like em". Every screen uses the whole browser width (`w-full`
-inside `main`'s 1rem gutter, never a centered `max-w-*` column), and a section
+inside `main`'s `px-gutter`, never a centered `max-w-*` column), and a section
 is flat: no box, no background, no rounded corners, no shadow, at most a
 hairline above it. `CARD_CLASS` keeps its name and is only that hairline;
 under a `SectionLabel`, which already draws one, a section needs nothing. A
 cell of a grid (a campaign, a term of the deal) is a hairline down its left
-side, blue when it is open (`TILE_CLASS`, `TILE_ON_CLASS`). Use the width with
+side, blue when it is open (`TILE_CLASS`, `TILE_ON_CLASS`). The gutter
+(`--spacing-gutter`) is 1rem on a phone and grows to 6rem, because with nothing
+at the sides he found it "PACKED", like "stretch res": "leave still a small
+space on the sides just a small one". Use the width with
 more columns, not longer buttons: cap a main button at `sm:max-w-md`. Still
 boxes, because they are things to tap or type in or they float over the page:
 tick boxes, pills, inputs, the calendar's events, `Sheet`, the Post toast.

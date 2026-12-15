@@ -45,7 +45,7 @@ export function RoadmapPage({
   wide?: boolean
 }) {
   return (
-    <div className="relative -mx-4 -mb-6 -mt-5 min-h-dvh overflow-hidden" style={{ backgroundColor: R.bg }}>
+    <div className="relative -mx-gutter -mb-6 -mt-5 min-h-dvh overflow-hidden" style={{ backgroundColor: R.bg }}>
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[url('/roadmap/bg-logo.jpeg')] bg-cover bg-top" />
       <div
         aria-hidden

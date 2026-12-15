@@ -120,7 +120,7 @@ export function App() {
       <WarmupTimersProvider>
         {sessionLost && auth ? <SignedOut email={auth.email} onSignIn={auth.signOut} /> : null}
         {failed ? (
-          <div role="alert" className="border-b border-state-blocked/60 px-4 py-3">
+          <div role="alert" className="border-b border-state-blocked/60 px-gutter py-3">
             <div className="flex w-full items-start gap-4">
               <p className="min-w-0 flex-1 text-base text-state-blocked">That didn't save: {failed}</p>
               <Button variant="ghost" size="small" onClick={() => setFailed(null)}>
@@ -130,11 +130,11 @@ export function App() {
           </div>
         ) : null}
         {section === 'start' ? null : (
-          <header className="flex w-full items-center justify-between px-4 pt-5">
+          <header className="flex w-full items-center justify-between px-gutter pt-5">
             <img src="/roadmap/logo-cover.png" alt="UGC Roadmap" className="h-8 w-auto" />
           </header>
         )}
-        <main key={ready ? `ready:${section}` : 'loading'} className="rise-in flex-1 px-4 pb-8 pt-6">
+        <main key={ready ? `ready:${section}` : 'loading'} className="rise-in flex-1 px-gutter pb-8 pt-6">
           {ready ? <Outlet /> : null}
         </main>
 
@@ -195,7 +195,7 @@ export function App() {
 export function SignedOut({ email, onSignIn }: { email: string | null; onSignIn: () => Promise<void> }) {
   const navigate = useNavigate()
   return (
-    <div role="alert" className="border-b border-state-blocked/60 px-4 py-3">
+    <div role="alert" className="border-b border-state-blocked/60 px-gutter py-3">
       <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2">
         <p className="min-w-0 flex-1 text-base text-state-blocked">
           Signed out{email ? ` (${email})` : ''} - nothing is syncing and the cutter can't tick posts. Your work on

@@ -98,7 +98,7 @@ export function WarmupChooser({
       {/* Always in reach, however long the list: over the sheet's own bottom
           edge, or just above the tabs on the page. */}
       <div
-        className={`sticky z-10 ${inSheet ? '-mx-5 bg-surface px-5 pt-3' : 'pointer-events-none -mx-4 bg-[linear-gradient(to_top,var(--color-ink)_70%,transparent)] px-4 pb-3 pt-8 [&>*]:pointer-events-auto'}`}
+        className={`sticky z-10 ${inSheet ? '-mx-5 bg-surface px-5 pt-3' : 'pointer-events-none -mx-gutter bg-[linear-gradient(to_top,var(--color-ink)_70%,transparent)] px-gutter pb-3 pt-8 [&>*]:pointer-events-auto'}`}
         style={
           inSheet
             ? { bottom: 'calc(-1.25rem - env(safe-area-inset-bottom))', paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))', marginBottom: 'calc(-1.25rem - env(safe-area-inset-bottom))' }

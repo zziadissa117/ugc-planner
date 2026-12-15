@@ -312,7 +312,7 @@ export function Posting({ load = loadPostizPosts }: { load?: typeof loadPostizPo
   if (view === 'network' && !narrow && boards.length > 0) {
     return (
       <div
-        className="relative -mx-4 -mb-8 -mt-6"
+        className="relative -mx-gutter -mb-8 -mt-6"
         style={{ height: 'calc(100dvh - 6.75rem - env(safe-area-inset-bottom))' }}
       >
         <NeuralView boards={boards} busy={busy} onPost={postFromNetwork} />

@@ -62,6 +62,11 @@
      often with the phone propped against something. */
   --spacing-tap: 3.5rem;
 
+  /* The space down each side of every screen. 1rem on a phone, then growing
+     with the window (about 65px at 1440) to 6rem: full width read as
+     stretched with nothing at the sides - "leave still a small space". */
+  --spacing-gutter: clamp(1rem, 6vw - 1.25rem, 6rem);
+
   /* 1100px: where the Post screen has room to put the day's count in a
      column beside the campaigns. */
   --breakpoint-wide: 68.75rem;

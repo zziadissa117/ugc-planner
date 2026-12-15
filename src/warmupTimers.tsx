@@ -181,7 +181,7 @@ function TimerStrip() {
 
   return (
     <div
-      className="sticky top-0 z-40 flex flex-col border-b border-edge/70 bg-ink/85 px-4 backdrop-blur-xl"
+      className="sticky top-0 z-40 flex flex-col border-b border-edge/70 bg-ink/85 px-gutter backdrop-blur-xl"
       style={{ paddingTop: 'env(safe-area-inset-top)' }}
       role="region"
       aria-label="Timers"

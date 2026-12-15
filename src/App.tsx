@@ -147,7 +147,9 @@ export function App() {
             className="sticky bottom-0 z-30 border-t border-edge/70 bg-ink/80 backdrop-blur-xl"
             style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
           >
-            <ul className="flex w-full">
+            {/* Together in the middle on a wide screen: spread across all of it
+                they were too far apart for him. */}
+            <ul className="mx-auto flex w-full max-w-xl">
               {TABS.map(({ to, label, end, Icon }) => (
                 <li key={to} className="min-w-0 flex-1">
                   <NavLink

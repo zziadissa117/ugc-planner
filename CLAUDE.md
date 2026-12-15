@@ -243,7 +243,9 @@ space on the sides just a small one". Use the width with
 more columns, not longer buttons: cap a main button at `sm:max-w-md`. Still
 boxes, because they are things to tap or type in or they float over the page:
 tick boxes, pills, inputs, the calendar's events, `Sheet`, the Post toast.
-Still centered: the brand pages (`roadmap.tsx`: the welcome and the quiz).
+Still centered: the brand pages (`roadmap.tsx`: the welcome and the quiz), and
+the five tabs, grouped in the middle of their full-width bar because he found
+them too far apart.
 
 **POST is a split view**, the one he picked of three ("B is good"): from 1100px
 wide (`wide:`) the day's count, its bar and the money hold still in a column on

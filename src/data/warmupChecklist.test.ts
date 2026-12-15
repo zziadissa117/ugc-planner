@@ -6,6 +6,7 @@ import { IDBFactory } from 'fake-indexeddb'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { ConstraintError } from './constraints'
+import { localDay } from './ideate'
 import { DataError, LocalAdapter } from './local/LocalAdapter'
 import { LocalDatabase } from './local/db'
 import type { Campaign, CampaignAccount, WarmupMark } from './schema'
@@ -13,12 +14,15 @@ import { canPostFrom } from './warmup'
 import {
   COUNTRIES_FIRST,
   COUNTRIES_TO_RESTRICT,
+  WARMUP_PICKED,
   WARMUP_SKIPPED,
+  chooseWarmup,
   latestMarks,
   loadWarmup,
   stepsFor,
   warmupAccounts,
   warmupDay,
+  warmupStart,
   warmupToDo,
 } from './warmupChecklist'
 
@@ -50,6 +54,12 @@ const mark = (accountId: string, step: string, done = true): WarmupMark => {
   const at = new Date(Date.UTC(2026, 11, 1, 0, 0, stamp)).toISOString()
   return { id: `m${stamp}`, user_id: USER, account_id: accountId, step, done, made_at: at, updated_at: at }
 }
+
+/** He picked an account to warm up - or dropped it - on a day. */
+const pick = (accountId: string, day = '2026-12-01', done = true): WarmupMark => ({
+  ...mark(accountId, WARMUP_PICKED, done),
+  made_at: noon(day),
+})
 
 const stateOf = (row: { steps: { step: { key: string }; state: string }[] }) =>
   Object.fromEntries(row.steps.map((s) => [s.step.key, s.state]))
@@ -111,15 +121,33 @@ describe('the steps', () => {
 })
 
 describe('which day an account is on', () => {
-  it('is day 1 on the day it was added and day 3 two days later', () => {
-    const a = account('a', 'Instagram', '2026-12-01')
-    expect(warmupDay(a, '2026-12-01')).toBe(1)
-    expect(warmupDay(a, '2026-12-03')).toBe(3)
-    expect(warmupDay(a, '2026-12-14')).toBe(14)
+  const a = account('a', 'Instagram', '2026-10-01')
+  const tick = (day: string, step = 'profile'): WarmupMark => ({ ...mark('a', step), made_at: noon(day) })
+
+  it('is day 1 on the day it started and day 3 two days later, never below 1', () => {
+    expect(warmupDay('2026-12-01', '2026-12-01')).toBe(1)
+    expect(warmupDay('2026-12-01', '2026-12-03')).toBe(3)
+    expect(warmupDay('2026-12-01', '2026-12-14')).toBe(14)
+    expect(warmupDay('2026-12-05', '2026-12-01')).toBe(1)
   })
 
-  it('never goes below day 1, whatever the clock says', () => {
-    expect(warmupDay(account('a', 'Instagram', '2026-12-05'), '2026-12-01')).toBe(1)
+  it('starts the day he picks it, however long ago the account was added', () => {
+    expect(warmupStart(a, [pick('a', '2026-12-04')])).toBe('2026-12-04')
+  })
+
+  it('starts over when it is dropped and picked again with nothing ticked', () => {
+    expect(warmupStart(a, [pick('a', '2026-11-01'), pick('a', '2026-11-02', false), pick('a', '2026-12-04')])).toBe('2026-12-04')
+  })
+
+  it('goes on from where it was once something is ticked', () => {
+    const marks = [pick('a', '2026-12-01'), tick('2026-12-02'), pick('a', '2026-12-03', false), pick('a', '2026-12-05')]
+    expect(warmupStart(a, marks)).toBe('2026-12-01')
+  })
+
+  it('keeps counting from the day it was added on an account started before there was anything to pick', () => {
+    const old = account('a', 'Instagram', '2026-11-28')
+    expect(warmupStart(old, [tick('2026-11-29')])).toBe('2026-11-28')
+    expect(warmupStart(old, [tick('2026-11-29'), pick('a', '2026-12-01', false), pick('a', '2026-12-02')])).toBe('2026-11-28')
   })
 })
 
@@ -127,7 +155,7 @@ describe('what is waiting today', () => {
   const campaigns = [campaign('c1')]
 
   it('asks for the day-1 steps on day 1, never the optional one, and leaves the rest for later', () => {
-    const { warming } = warmupAccounts({ accounts: [account('a', 'Instagram', '2026-12-01')], campaigns, marks: [], posts: [], today: '2026-12-01' })
+    const { warming } = warmupAccounts({ accounts: [account('a', 'Instagram', '2026-12-01')], campaigns, marks: [pick('a')], posts: [], today: '2026-12-01' })
     expect(warming).toHaveLength(1)
     expect(stateOf(warming[0])).toEqual({
       profile: 'due',
@@ -151,7 +179,7 @@ describe('what is waiting today', () => {
     const { warming } = warmupAccounts({
       accounts: [a],
       campaigns,
-      marks: [mark('a', 'profile'), mark('a', 'session_1')],
+      marks: [pick('a'), mark('a', 'profile'), mark('a', 'session_1')],
       posts: [],
       today: '2026-12-02',
     })
@@ -170,7 +198,7 @@ describe('what is waiting today', () => {
     const { warming } = warmupAccounts({
       accounts: [account('a', 'Instagram', '2026-12-01'), account('b', 'TikTok', '2026-12-01')],
       campaigns,
-      marks: [],
+      marks: [pick('a'), pick('b')],
       posts: [{ account_id: 'a' }],
       today: '2026-12-03',
     })
@@ -188,7 +216,7 @@ describe('the warm-up post', () => {
     return { id: `m${stamp}`, user_id: USER, account_id: 'a', step, done, made_at: noon(day), updated_at: noon(day) }
   }
   const at = (today: string, marks: WarmupMark[], posts: { account_id: string }[] = []) =>
-    warmupAccounts({ accounts: [account('a', 'TikTok', '2026-12-01')], campaigns: [campaign('c1')], marks, posts, today }).warming[0]
+    warmupAccounts({ accounts: [account('a', 'TikTok', '2026-12-01')], campaigns: [campaign('c1')], marks: [pick('a'), ...marks], posts, today }).warming[0]
   const warm = (row: ReturnType<typeof at>) =>
     Object.fromEntries(
       row.steps.filter((s) => s.step.key.startsWith('warm_') || s.step.key === 'first_post').map((s) => [s.step.key, s.state]),
@@ -241,11 +269,14 @@ describe('the warm-up post', () => {
   })
 })
 
+// "I want to choose the accounts I want to warm up. Make it a feature that I
+// can choose again."
 describe('which accounts are on the list', () => {
   const campaigns = [campaign('c1'), campaign('c2')]
+  const ids = (rows: { account: CampaignAccount }[]) => rows.map((r) => r.account.id)
 
-  it('leaves out YouTube, a removed account, an archived campaign and an account made long before, untouched', () => {
-    const { warming, aside } = warmupAccounts({
+  it('puts none there by itself, new or not, and offers every one that could be', () => {
+    const { warming, choices } = warmupAccounts({
       accounts: [
         account('ig', 'Instagram', '2026-12-01'),
         account('yt', 'YouTube', '2026-12-01'),
@@ -258,31 +289,50 @@ describe('which accounts are on the list', () => {
       posts: [],
       today: '2026-12-01',
     })
-    expect(warming.map((r) => r.account.id)).toEqual(['ig'])
-    expect(aside).toEqual([])
+    expect(warming).toEqual([])
+    expect(ids(choices)).toEqual(['ig', 'old'])
+    expect(choices.every((c) => !c.picked && !c.judged)).toBe(true)
   })
 
-  it('keeps an account he started on the list past day 14 until he judges it', () => {
-    const a = account('a', 'Instagram', '2026-11-01')
-    const base = { accounts: [a], campaigns, posts: [], today: '2026-12-01' }
+  it('has the ones he picked and no others, and an old one starts on day 1', () => {
+    const { warming, choices } = warmupAccounts({
+      accounts: [account('ig', 'Instagram', '2026-12-01'), account('old', 'TikTok', '2026-10-01')],
+      campaigns,
+      marks: [pick('old')],
+      posts: [],
+      today: '2026-12-01',
+    })
+    expect(ids(warming)).toEqual(['old'])
+    expect(warming[0]).toMatchObject({ day: 1, toDo: 4 })
+    expect(choices.map((c) => c.picked)).toEqual([false, true])
+  })
+
+  it('keeps one he had already started before there was anything to pick, until he drops it', () => {
+    const base = { accounts: [account('a', 'Instagram', '2026-11-01')], campaigns, posts: [], today: '2026-12-01' }
     const started = warmupAccounts({ ...base, marks: [mark('a', 'profile')] })
-    expect(started.warming.map((r) => r.account.id)).toEqual(['a'])
+    expect(ids(started.warming)).toEqual(['a'])
     expect(stateOf(started.warming[0]).verdict).toBe('late')
-
-    const judged = warmupAccounts({ ...base, marks: [mark('a', 'profile'), mark('a', 'verdict')] })
-    expect(judged.warming).toEqual([])
-    expect(judged.aside.map((r) => [r.account.id, r.reason])).toEqual([['a', 'judged']])
+    // Un-ticking its only step does not take it away from under his thumb.
+    expect(ids(warmupAccounts({ ...base, marks: [mark('a', 'profile'), mark('a', 'profile', false)] }).warming)).toEqual(['a'])
+    expect(warmupAccounts({ ...base, marks: [mark('a', 'profile'), pick('a', '2026-12-01', false)] }).warming).toEqual([])
   })
 
-  it('puts an account aside when he says it is not new, and brings it back', () => {
-    const a = account('a', 'Instagram', '2026-12-01')
-    const base = { accounts: [a], campaigns, posts: [], today: '2026-12-01' }
-    const skipped = warmupAccounts({ ...base, marks: [mark('a', WARMUP_SKIPPED)] })
-    expect(skipped.warming).toEqual([])
-    expect(skipped.aside.map((r) => r.reason)).toEqual(['skipped'])
+  it('keeps one he had put aside off the list until he picks it', () => {
+    const base = { accounts: [account('a', 'Instagram', '2026-12-01')], campaigns, posts: [], today: '2026-12-01' }
+    expect(warmupAccounts({ ...base, marks: [mark('a', 'profile'), mark('a', WARMUP_SKIPPED)] }).warming).toEqual([])
+    expect(ids(warmupAccounts({ ...base, marks: [mark('a', WARMUP_SKIPPED), pick('a')] }).warming)).toEqual(['a'])
+  })
 
-    const back = warmupAccounts({ ...base, marks: [mark('a', WARMUP_SKIPPED), mark('a', WARMUP_SKIPPED, false)] })
-    expect(back.warming.map((r) => r.account.id)).toEqual(['a'])
+  it('takes it off once it is judged, and says so where it can be picked again', () => {
+    const { warming, choices } = warmupAccounts({
+      accounts: [account('a', 'Instagram', '2026-12-01')],
+      campaigns,
+      marks: [pick('a'), mark('a', 'verdict')],
+      posts: [],
+      today: '2026-12-14',
+    })
+    expect(warming).toEqual([])
+    expect(choices).toMatchObject([{ picked: false, judged: true }])
   })
 
   it('lists them in the campaigns\' order and never moves one because of a tick', () => {
@@ -291,8 +341,9 @@ describe('which accounts are on the list', () => {
       account('a-tt', 'TikTok', '2026-12-01'),
       account('a-ig', 'Instagram', '2026-12-01'),
     ]
+    const picks = accounts.map((a) => pick(a.id))
     const order = (marks: WarmupMark[]) =>
-      warmupAccounts({ accounts, campaigns, marks, posts: [], today: '2026-12-01' }).warming.map((r) => r.account.id)
+      warmupAccounts({ accounts, campaigns, marks: [...picks, ...marks], posts: [], today: '2026-12-01' }).warming.map((r) => r.account.id)
     expect(order([])).toEqual(['a-ig', 'a-tt', 'b-tt'])
     expect(order([mark('a-ig', 'profile'), mark('a-ig', 'creator'), mark('a-ig', 'status'), mark('a-ig', 'session_1')])).toEqual(['a-ig', 'a-tt', 'b-tt'])
   })
@@ -330,18 +381,49 @@ describe('in the store', () => {
     expect(await adapter.listWarmupMarks()).toHaveLength(0)
   })
 
-  it('reads a new account as day 1 with its setup waiting, and a tick takes one off', async () => {
-    const today = new Date()
-    const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
-    const before = await loadWarmup(adapter, day)
-    expect(before.warming).toHaveLength(1)
-    expect(before.warming[0]).toMatchObject({ day: 1, toDo: 4 })
+  it('picks, drops and picks again, writing only what changed', async () => {
+    const day = localDay(new Date().toISOString())
+    const load = () => loadWarmup(adapter, day)
+    const other = (await adapter.listCampaigns())[0]
+    const second = await adapter.addCampaignAccount({ campaign_id: other.id, platform: 'TikTok', handle: 'pump.two' })
+
+    const none = await load()
+    expect(none.warming).toEqual([])
+    expect(none.choices).toHaveLength(2)
+
+    await chooseWarmup(adapter, none.choices, new Set([accountId]))
+    const one = await load()
+    expect(one.warming).toHaveLength(1)
+    expect(one.warming[0]).toMatchObject({ day: 1, toDo: 4 })
+    expect(await queued()).toHaveLength(1)
 
     await adapter.markWarmupStep({ account_id: accountId, step: 'session_1', done: true })
-    expect((await loadWarmup(adapter, day)).warming[0].toDo).toBe(3)
+    expect((await load()).warming[0].toDo).toBe(3)
+
+    await chooseWarmup(adapter, (await load()).choices, new Set([second.id]))
+    expect((await load()).warming.map((r) => r.account.id)).toEqual([second.id])
+
+    // What was ticked on it is still there when it comes back.
+    await chooseWarmup(adapter, (await load()).choices, new Set([accountId, second.id]))
+    const back = (await load()).warming.find((r) => r.account.id === accountId)
+    expect(back?.toDo).toBe(3)
+
+    const before = (await adapter.listWarmupMarks()).length
+    await chooseWarmup(adapter, (await load()).choices, new Set([accountId, second.id]))
+    expect(await adapter.listWarmupMarks()).toHaveLength(before)
   })
 
-  it('never holds an account off posting, ticked or not', async () => {
+  it('opens a judged account again when it is picked', async () => {
+    const day = localDay(new Date().toISOString())
+    await chooseWarmup(adapter, (await loadWarmup(adapter, day)).choices, new Set([accountId]))
+    await adapter.markWarmupStep({ account_id: accountId, step: 'verdict', done: true })
+    const judged = await loadWarmup(adapter, day)
+    expect(judged.warming).toEqual([])
+    await chooseWarmup(adapter, judged.choices, new Set([accountId]))
+    expect((await loadWarmup(adapter, day)).warming).toHaveLength(1)
+  })
+
+  it('never holds an account off posting, picked or not', async () => {
     const [row] = await adapter.listCampaignAccounts()
     expect(canPostFrom(row)).toBe(true)
   })

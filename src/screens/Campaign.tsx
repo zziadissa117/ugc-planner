@@ -18,7 +18,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AccountsEditor } from '../components/AccountsEditor'
 import { CampaignIdeas } from '../components/CampaignIdeas'
 import { PostizChannels } from '../components/PostizChannels'
-import { PlatformGlyph } from '../components/icons'
+import { FlameIcon, PlatformGlyph } from '../components/icons'
 import { Button, Disclosure, ScreenHeader, SectionLabel } from '../components/ui'
 import { CARD_CLASS, INPUT_CLASS, buttonClass } from '../components/styles'
 import type {
@@ -47,6 +47,7 @@ import { PAYOUT_SCHEDULE_LABELS, formatDay, payoutStatus } from '../data/payouts
 import type { CampaignKind } from '../data/schema'
 import { useData } from '../data/useData'
 import { formatViews, parseViews } from '../data/views'
+import { hasWarmupChecklist } from '../data/warmupChecklist'
 import { GENERATION_BRIEF_KEY } from '../hooks/generateHooks'
 import {
   campaignEarnings,
@@ -277,7 +278,16 @@ export function Campaign() {
 
       {/* A Trybe campaign has no accounts, so nothing asks for them. */}
       {isTrybe(campaign) ? null : (
-        <AccountsEditor data={data} campaignId={campaign.id} onChanged={() => void refresh()} />
+        <div className="flex flex-col gap-4">
+          <AccountsEditor data={data} campaignId={campaign.id} onChanged={() => void refresh()} />
+          {/* Where a new account is made is where warming it up is thought of. */}
+          {live.some((a) => hasWarmupChecklist(a.platform)) ? (
+            <Link to="/warmup" className={`${buttonClass('quiet', 'small')} self-start`}>
+              <FlameIcon className="h-4 w-4" />
+              Warm up an account
+            </Link>
+          ) : null}
+        </div>
       )}
 
       <CampaignIdeas

@@ -1,9 +1,13 @@
-// THE WARM-UP CHECKLIST - what a new account gets in its first two weeks.
+// THE WARM-UP CHECKLIST - what an account gets in its first two weeks.
 //
 // "Whenever I create an account it needs to be warmed directly and it could
-// be a system implemented in the planner." Every new Instagram, TikTok or
-// Facebook account gets the same dated steps, counted from the day it was
-// added: set up on day 1, a scroll session on days 1 and 2 (his own numbers:
+// be a system implemented in the planner." Then: "I want to choose the
+// accounts I want to warm up. Make it a feature that I can choose again,
+// because some accounts don't need warmup, and it's annoying to remove all of
+// them." So no account is ever put on the list for him: he picks which
+// Instagram, TikTok and Facebook accounts are on it, and picks again whenever
+// he likes. Every one of them gets the same dated steps, counted from the day
+// it was picked: set up on day 1, a scroll session on days 1 and 2 (his own numbers:
 // 15 to 30 minutes), a warm-up post on day 3, then the first brand video once
 // the account is ready, a look at whether the first videos are being shown,
 // and a verdict on day 14.
@@ -34,7 +38,7 @@
 //
 // Every tick is a warmup_marks row, only ever added; the latest row for an
 // account's step is its state. Pure functions and one read (loadWarmup) - the
-// screen (src/screens/Warmup.tsx) and TODAY's line (WarmupLine.tsx) both go
+// screen (src/screens/Warmup.tsx) and TODAY's card (WarmupCard.tsx) both go
 // through it, so they can never count differently.
 
 import { daysIn } from './batch'
@@ -64,7 +68,13 @@ export type WarmupStepKey =
   | 'shown'
   | 'verdict'
 
-/** The one mark that is not a step: "this is not a new account". */
+/** Not a step: he picked this account to warm up, or - with `done` false -
+ *  took it off the list. */
+export const WARMUP_PICKED = 'picked'
+
+/** Not a step either, and no longer written: "this is not a new account",
+ *  from when every new account was put on the list for him. Still read, so an
+ *  account he put aside then stays off until he picks it. */
 export const WARMUP_SKIPPED = 'skipped'
 
 /** How warm-up post n did: good is "account ready", bad is "do another". */
@@ -76,11 +86,12 @@ export type WarmupMarkKey =
   | Exclude<WarmupStepKey, `warm_check_${number}`>
   | `warm_good_${number}`
   | `warm_bad_${number}`
+  | typeof WARMUP_PICKED
   | typeof WARMUP_SKIPPED
 
 export interface WarmupStep {
   key: WarmupStepKey
-  /** The day of the account's life it belongs to. 1 is the day it was added. */
+  /** The day of the warm-up it belongs to. 1 is the day the account was picked. */
   day: number
   label: string
   /** One short line, shown while the step is waiting on him. */
@@ -325,6 +336,12 @@ export const COUNTRIES_TO_RESTRICT: readonly string[] = [
 /** How many of COUNTRIES_TO_RESTRICT come first. */
 export const COUNTRIES_FIRST = 6
 
+/** An account's handle as he reads it, or the app's words for a blank. */
+export function handleOf(handle: string | null): string {
+  const clean = (handle ?? '').trim().replace(/^@+/, '')
+  return clean === '' ? 'not saved yet' : `@${clean}`
+}
+
 /** True when this platform's accounts get a checklist. */
 export function hasWarmupChecklist(platform: string): boolean {
   return WARMUP_PLATFORMS.includes(platform)
@@ -336,9 +353,28 @@ export function stepsFor(platform: string): readonly WarmupStep[] {
   return STEPS[platform] ?? []
 }
 
-/** Which day of its life an account is on: 1 on the day it was added. */
-export function warmupDay(account: Pick<CampaignAccount, 'created_at'>, today: string): number {
-  return Math.max(1, daysIn(localDay(account.created_at), today))
+/** The day an account's warm-up started.
+ *
+ *  It is the day he picked it - the last time he did before ticking anything,
+ *  so one picked, dropped and picked again a month later is on day 1 and not
+ *  a month late. Once a step is ticked the start stays put: dropping it and
+ *  picking it again goes on from where it was. An account he started before
+ *  there was anything to pick counts from the day it was added, as it did. */
+export function warmupStart(account: Pick<CampaignAccount, 'id' | 'created_at'>, marks: readonly WarmupMark[]): string {
+  let start: string | null = null
+  const own = marks
+    .filter((mark) => mark.account_id === account.id && mark.step !== WARMUP_SKIPPED)
+    .sort((a, b) => a.made_at.localeCompare(b.made_at) || a.id.localeCompare(b.id))
+  for (const mark of own) {
+    if (mark.step !== WARMUP_PICKED) break
+    if (mark.done) start = mark.made_at
+  }
+  return localDay(start ?? account.created_at)
+}
+
+/** Which day of the warm-up `day` is: 1 on the day it started. */
+export function warmupDay(start: string, day: string): number {
+  return Math.max(1, daysIn(start, day))
 }
 
 /** The latest mark for each key on one account - its state. */
@@ -391,8 +427,22 @@ export interface WarmupAccount {
   ready: boolean
 }
 
-/** Why an account is off the list. */
-export type WarmupAside = WarmupAccount & { reason: 'judged' | 'skipped' }
+/** An account he can pick, on the list or not. */
+export interface WarmupChoice {
+  account: CampaignAccount
+  campaign: Campaign
+  /** It is on the list. */
+  picked: boolean
+  /** Its 14 days were finished and judged. Picking it opens them again. */
+  judged: boolean
+}
+
+export interface WarmupState {
+  /** The accounts being warmed up, with their steps. */
+  warming: WarmupAccount[]
+  /** Every account that could be, for "Choose accounts". */
+  choices: WarmupChoice[]
+}
 
 /** Where an open step stands on `today`, given the day it is due. */
 const openState = (due: number, today: number): StepState => (today > due ? 'late' : today === due ? 'due' : 'later')
@@ -400,7 +450,8 @@ const openState = (due: number, today: number): StepState => (today > due ? 'lat
 /** The warm-up posts: the first, and another after every "no", each with its
  *  check. `readyDay` is the day he said one did well, or null. */
 function warmupPosts(
-  account: CampaignAccount,
+  platform: string,
+  start: string,
   latest: ReadonlyMap<string, WarmupMark>,
   day: number,
   brandOut: boolean,
@@ -409,7 +460,7 @@ function warmupPosts(
     const mark = latest.get(key)
     return mark?.done ? mark : undefined
   }
-  const dayOf = (mark: WarmupMark) => warmupDay(account, localDay(mark.made_at))
+  const dayOf = (mark: WarmupMark) => warmupDay(start, localDay(mark.made_at))
   const steps: StepStatus[] = []
   let due = 3
 
@@ -432,7 +483,7 @@ function warmupPosts(
         locked: answer !== null,
       },
       {
-        step: warmCheck(account.platform, n),
+        step: warmCheck(platform, n),
         state: answer ? 'done' : open(posted ? openState(checkDue, day) : 'later'),
         byPost: false,
         day: checkDue,
@@ -445,14 +496,19 @@ function warmupPosts(
   }
 }
 
-/** Every account with a checklist, split into the ones still on it and the
- *  ones put aside.
- *
- *  On the list: an Instagram, TikTok or Facebook account of a live campaign,
- *  not skipped and not judged yet, that is either inside its first 14 days or
- *  has a mark on it. The second half is what keeps an account he started on
- *  the list until he judges it, while one made long before this existed -
- *  with no mark at all - never turns up.
+/** Whether an account is on the list. His pick decides. One he never picked or
+ *  dropped is on it only if he had already ticked something, from when new
+ *  accounts were put there for him: what he was working on stays. */
+function isPicked(latest: ReadonlyMap<string, WarmupMark>): boolean {
+  if (latest.get('verdict')?.done) return false
+  const picked = latest.get(WARMUP_PICKED)
+  if (picked) return picked.done
+  if (latest.get(WARMUP_SKIPPED)?.done) return false
+  return [...latest.keys()].some((step) => step !== WARMUP_SKIPPED)
+}
+
+/** The accounts being warmed up, and every account that could be: the
+ *  Instagram, TikTok and Facebook accounts of live campaigns.
  *
  *  The order is the campaigns' own and then the accounts' own, and never
  *  changes with a tick: a row must not move under his thumb. */
@@ -463,10 +519,10 @@ export function warmupAccounts(input: {
   marks: readonly WarmupMark[]
   posts: readonly Pick<VideoPost, 'account_id'>[]
   today: string
-}): { warming: WarmupAccount[]; aside: WarmupAside[] } {
+}): WarmupState {
   const posted = new Set(input.posts.map((post) => post.account_id))
   const warming: WarmupAccount[] = []
-  const aside: WarmupAside[] = []
+  const choices: WarmupChoice[] = []
 
   for (const campaign of input.campaigns) {
     if (campaign.is_active === false || campaign.archived_at != null) continue
@@ -477,9 +533,14 @@ export function warmupAccounts(input: {
 
     for (const account of accounts) {
       const latest = latestMarks(input.marks, account.id)
-      const day = warmupDay(account, input.today)
+      const picked = isPicked(latest)
+      choices.push({ account, campaign, picked, judged: latest.get('verdict')?.done === true })
+      if (!picked) continue
+
+      const start = warmupStart(account, input.marks)
+      const day = warmupDay(start, input.today)
       const brandOut = posted.has(account.id) || latest.get('first_post')?.done === true
-      const warm = warmupPosts(account, latest, day, brandOut)
+      const warm = warmupPosts(account.platform, start, latest, day, brandOut)
       const steps = stepsFor(account.platform).flatMap((step): StepStatus[] => {
         if (step.key === 'warm_post_1') return warm.steps
         if (step.key === 'warm_check_1') return []
@@ -499,21 +560,33 @@ export function warmupAccounts(input: {
         if (step.optional) return [{ step, state: 'optional', byPost, day: due }]
         return [{ step, state: due === null ? 'later' : openState(due, day), byPost, day: due }]
       })
-      const row: WarmupAccount = {
+      warming.push({
         account,
         campaign,
         day,
         steps,
         toDo: steps.filter((s) => s.state === 'due' || s.state === 'late').length,
         ready: warm.readyDay !== null,
-      }
-
-      if (latest.get(WARMUP_SKIPPED)?.done) aside.push({ ...row, reason: 'skipped' })
-      else if (latest.get('verdict')?.done) aside.push({ ...row, reason: 'judged' })
-      else if (day <= WARMUP_DAYS || latest.size > 0) warming.push(row)
+      })
     }
   }
-  return { warming, aside }
+  return { warming, choices }
+}
+
+/** Saves which accounts are warmed up: the ones in `picked`, and no others.
+ *  Only what changed is written, so saving the same list twice moves nobody
+ *  back to day 1. What was ticked on an account he drops is kept. */
+export async function chooseWarmup(
+  data: Pick<DataAdapter, 'markWarmupStep'>,
+  choices: readonly WarmupChoice[],
+  picked: ReadonlySet<string>,
+): Promise<void> {
+  for (const choice of choices) {
+    const on = picked.has(choice.account.id)
+    if (on === choice.picked) continue
+    if (on && choice.judged) await data.markWarmupStep({ account_id: choice.account.id, step: 'verdict', done: false })
+    await data.markWarmupStep({ account_id: choice.account.id, step: WARMUP_PICKED, done: on })
+  }
 }
 
 /** Steps waiting on him today, across every account on the list. */
@@ -525,10 +598,10 @@ export function warmupToDo(warming: readonly WarmupAccount[]): number {
 export async function loadWarmup(
   data: Pick<DataAdapter, 'listCampaigns' | 'listCampaignAccounts' | 'listWarmupMarks' | 'listAllVideoPosts'>,
   today: string,
-): Promise<{ warming: WarmupAccount[]; aside: WarmupAside[] }> {
+): Promise<WarmupState> {
   const accounts = await data.listCampaignAccounts()
-  // Nothing to warm up is the usual case, and TODAY asks every time it opens.
-  if (!accounts.some((a) => hasWarmupChecklist(a.platform))) return { warming: [], aside: [] }
+  // Nothing to read without an account, and TODAY asks every time it opens.
+  if (!accounts.some((a) => hasWarmupChecklist(a.platform))) return { warming: [], choices: [] }
   const [campaigns, marks, posts] = await Promise.all([data.listCampaigns(), data.listWarmupMarks(), data.listAllVideoPosts()])
   return warmupAccounts({ accounts, campaigns: campaignsInOrder(campaigns, accounts), marks, posts, today })
 }

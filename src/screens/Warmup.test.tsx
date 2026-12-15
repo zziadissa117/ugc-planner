@@ -1,5 +1,6 @@
-// WARM-UP: every new account's checklist. One tap ticks a step, the row stays
-// where it is, and nothing here can hold an account off posting.
+// WARM-UP: he picks the accounts, and each gets its checklist. One tap ticks a
+// step, the row stays where it is, and nothing here can hold an account off
+// posting.
 
 import 'fake-indexeddb/auto'
 import { render, screen, waitFor, within } from '@testing-library/react'
@@ -8,7 +9,7 @@ import { IDBFactory } from 'fake-indexeddb'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { WarmupLine } from '../components/WarmupLine'
+import { WarmupCard } from '../components/WarmupCard'
 import { DataContext } from '../data/context'
 import { LocalDatabase } from '../data/local/db'
 import { LocalAdapter, localToday } from '../data/local/LocalAdapter'
@@ -41,7 +42,16 @@ beforeEach(async () => {
   ).id
 })
 
-const add = (platform: string, handle: string | null) => adapter.addCampaignAccount({ campaign_id: campaignId, platform, handle })
+/** An account on a campaign, not picked for anything. */
+const addOnly = (platform: string, handle: string | null) => adapter.addCampaignAccount({ campaign_id: campaignId, platform, handle })
+/** An account he picked to warm up. */
+const add = async (platform: string, handle: string | null) => {
+  const account = await addOnly(platform, handle)
+  await adapter.markWarmupStep({ account_id: account.id, step: 'picked', done: true })
+  return account
+}
+/** What was written, less the picking. */
+const ticks = async () => (await adapter.listWarmupMarks()).filter((m) => m.step !== 'picked')
 
 function renderScreen() {
   return render(
@@ -60,16 +70,97 @@ const step = (name: string, label: string) => card(name).getByRole('checkbox', {
 /** The step's name: a tap on it opens what it means. */
 const about = (name: string, label: string) => card(name).getByRole('button', { name: new RegExp(`^${label}`) })
 
-describe('with nothing to warm up', () => {
-  it('says so, and a YouTube account does not change that', async () => {
-    await add('YouTube', 'pump.daily')
+describe('with no account that could be warmed up', () => {
+  it('says so and where to add one, and a YouTube account does not change that', async () => {
+    await addOnly('YouTube', 'pump.daily')
     renderScreen()
-    expect(await screen.findByRole('heading', { name: 'No new accounts' })).toBeInTheDocument()
-    expect(screen.queryByRole('list', { name: 'New accounts' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'No accounts yet' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Campaigns' })).toHaveAttribute('href', '/campaigns')
+    expect(screen.queryByRole('button', { name: 'Choose accounts' })).not.toBeInTheDocument()
   })
 })
 
-describe('a new account', () => {
+// "I want to choose the accounts I want to warm up. Make it a feature that I
+// can choose again."
+describe('choosing the accounts', () => {
+  const pickBox = (name: string) => screen.getByRole('checkbox', { name })
+
+  it('is the whole page at first: nothing is picked for him, and only his picks get a checklist', async () => {
+    const user = userEvent.setup()
+    await addOnly('Instagram', 'pump.daily')
+    await addOnly('TikTok', 'pump.two')
+    await addOnly('YouTube', 'pump.tube')
+    renderScreen()
+    expect(await screen.findByRole('heading', { name: 'Choose accounts' })).toBeInTheDocument()
+    expect(screen.getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'))).toEqual(['Instagram @pump.daily', 'TikTok @pump.two'])
+    expect(screen.getAllByRole('checkbox').every((box) => box.getAttribute('aria-checked') === 'false')).toBe(true)
+    expect(screen.getByRole('button', { name: 'Pick an account' })).toBeDisabled()
+
+    await user.click(pickBox('TikTok @pump.two'))
+    await user.click(screen.getByRole('button', { name: 'Warm up 1 account' }))
+    expect(await screen.findByRole('heading', { name: '4 to do today' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'TikTok @pump.two' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Instagram @pump.daily' })).not.toBeInTheDocument()
+  })
+
+  it('can be done again, several at once, and keeps what was ticked', async () => {
+    const user = userEvent.setup()
+    await add('Instagram', 'pump.daily')
+    await add('TikTok', 'pump.two')
+    await addOnly('Facebook', 'pump.page')
+    renderScreen()
+    await screen.findByRole('heading', { name: '8 to do today' })
+    await user.click(step('Instagram @pump.daily', 'Fill in the profile'))
+    await screen.findByRole('heading', { name: '7 to do today' })
+
+    await user.click(screen.getByRole('button', { name: 'Choose accounts' }))
+    const sheet = within(screen.getByRole('dialog', { name: 'Choose accounts' }))
+    expect(sheet.getByRole('checkbox', { name: 'Instagram @pump.daily' })).toBeChecked()
+    expect(sheet.getByRole('checkbox', { name: 'Facebook @pump.page' })).not.toBeChecked()
+    await user.click(sheet.getByRole('checkbox', { name: 'Instagram @pump.daily' }))
+    await user.click(sheet.getByRole('checkbox', { name: 'TikTok @pump.two' }))
+    await user.click(sheet.getByRole('checkbox', { name: 'Facebook @pump.page' }))
+    await user.click(sheet.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByRole('group', { name: 'Facebook @pump.page' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'TikTok @pump.two' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Choose accounts' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Instagram @pump.daily' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Instagram @pump.daily' })).toBeInTheDocument())
+    expect(card('Instagram @pump.daily').getByText('3 to do')).toBeInTheDocument()
+  })
+
+  it('changes nothing when the sheet is closed without saving', async () => {
+    const user = userEvent.setup()
+    await add('Instagram', 'pump.daily')
+    renderScreen()
+    await screen.findByRole('heading', { name: '4 to do today' })
+    await user.click(screen.getByRole('button', { name: 'Choose accounts' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Instagram @pump.daily' }))
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.getByRole('heading', { name: '4 to do today' })).toBeInTheDocument()
+    expect(await adapter.listWarmupMarks()).toHaveLength(1)
+  })
+
+  it('offers a finished account again, and goes back to choosing when all are dropped', async () => {
+    const user = userEvent.setup()
+    await add('Instagram', 'pump.daily')
+    renderScreen()
+    await screen.findByRole('heading', { name: '4 to do today' })
+    await user.click(step('Instagram @pump.daily', 'Judge the account'))
+    expect(await screen.findByRole('heading', { name: 'Choose accounts' })).toBeInTheDocument()
+    expect(screen.getByText('Warm-up finished')).toBeInTheDocument()
+
+    await user.click(pickBox('Instagram @pump.daily'))
+    await user.click(screen.getByRole('button', { name: 'Warm up 1 account' }))
+    expect(await screen.findByRole('heading', { name: '4 to do today' })).toBeInTheDocument()
+  })
+})
+
+describe('a picked account', () => {
   it('opens on day 1 with its setup and first session waiting, the country step optional', async () => {
     await add('Instagram', '@pump.daily')
     renderScreen()
@@ -122,12 +213,12 @@ describe('a new account', () => {
     expect(await screen.findByRole('heading', { name: '3 to do today' })).toBeInTheDocument()
     expect(step('Instagram @pump.daily', 'Scroll session 1')).toBeChecked()
     expect(order()).toEqual(before)
-    expect((await adapter.listWarmupMarks()).map((m) => [m.account_id, m.step, m.done])).toEqual([[account.id, 'session_1', true]])
+    expect((await ticks()).map((m) => [m.account_id, m.step, m.done])).toEqual([[account.id, 'session_1', true]])
 
     await user.click(step('Instagram @pump.daily', 'Scroll session 1'))
     expect(await screen.findByRole('heading', { name: '4 to do today' })).toBeInTheDocument()
     expect(step('Instagram @pump.daily', 'Scroll session 1')).not.toBeChecked()
-    expect(await adapter.listWarmupMarks()).toHaveLength(2)
+    expect(await ticks()).toHaveLength(2)
   })
 
   it('stays open after its last waiting step is ticked', async () => {
@@ -168,7 +259,7 @@ describe('a new account', () => {
     renderScreen()
     expect(await screen.findByRole('heading', { name: '8 to do today' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Instagram not saved yet' })).toBeInTheDocument()
-    expect(screen.getByText('2 new accounts')).toBeInTheDocument()
+    expect(screen.getByText('2 accounts')).toBeInTheDocument()
     // Only the first one with something waiting is open; the next is a tap away.
     expect(card('Instagram not saved yet').getAllByRole('checkbox')).toHaveLength(10)
     expect(card('TikTok @pump.daily').queryAllByRole('checkbox')).toHaveLength(0)
@@ -195,7 +286,7 @@ describe('the warm-up post', () => {
 
     await user.click(await card(name).findByRole('button', { name: 'Yes, account ready' }))
     expect(await card(name).findByText('Pumpfun · Day 1 · Ready')).toBeInTheDocument()
-    expect((await adapter.listWarmupMarks()).map((m) => m.step)).toEqual(['warm_post_1', 'warm_bad_1', 'warm_post_2', 'warm_good_2'])
+    expect((await ticks()).map((m) => m.step)).toEqual(['warm_post_1', 'warm_bad_1', 'warm_post_2', 'warm_good_2'])
 
     await user.click(about(name, 'Did warm-up post 2 do well'))
     await user.click(card(name).getByRole('button', { name: 'Change answer' }))
@@ -217,44 +308,37 @@ describe('how to do a step', () => {
   })
 })
 
-describe('putting an account aside', () => {
-  it('"Not a new account" takes it off the list, and "Bring back" returns it', async () => {
-    const user = userEvent.setup()
-    await add('Instagram', 'pump.daily')
-    renderScreen()
-    await screen.findByRole('heading', { name: '4 to do today' })
-    await user.click(card('Instagram @pump.daily').getByRole('button', { name: 'Not a new account' }))
-    expect(await screen.findByRole('heading', { name: 'No new accounts' })).toBeInTheDocument()
-
-    await user.click(screen.getByText('Put aside'))
-    await user.click(screen.getByRole('button', { name: 'Bring back Instagram @pump.daily' }))
-    expect(await screen.findByRole('heading', { name: '4 to do today' })).toBeInTheDocument()
-  })
-})
-
-describe("TODAY's warm-up line", () => {
-  const renderLine = () =>
+// "Make it a little bit more visible for the students to actually find it."
+describe("TODAY's warm-up card", () => {
+  const renderCard = async () => {
     render(
       <DataContext.Provider value={adapter}>
         <MemoryRouter>
-          <WarmupLine today={localToday()} />
+          <WarmupCard today={localToday()} />
         </MemoryRouter>
       </DataContext.Provider>,
     )
+    const link = await screen.findByRole('link', { name: /Warm-up/ })
+    expect(link).toHaveAttribute('href', '/warmup')
+    return within(link)
+  }
 
-  it('is not there with no new account', async () => {
-    await add('YouTube', 'pump.daily')
-    renderLine()
-    await waitFor(async () => expect(await adapter.listCampaignAccounts()).toHaveLength(1))
-    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  it('is there before there is any account', async () => {
+    expect((await renderCard()).getByText('Get a new account ready')).toBeInTheDocument()
   })
 
-  it('says how many steps are waiting and opens the checklist', async () => {
+  it('asks him to choose while nothing is picked', async () => {
+    await addOnly('Instagram', 'pump.daily')
+    const card = await renderCard()
+    expect(card.getByText('Choose your accounts')).toBeInTheDocument()
+    expect(card.queryByText(/to do today/)).not.toBeInTheDocument()
+  })
+
+  it('says how many steps are waiting', async () => {
     await add('Instagram', 'pump.daily')
-    renderLine()
-    const line = await screen.findByRole('link', { name: /Warm-up/ })
-    expect(line).toHaveAttribute('href', '/warmup')
-    expect(within(line).getByText('4 to do today')).toBeInTheDocument()
+    const card = await renderCard()
+    expect(card.getByText('4 to do today')).toBeInTheDocument()
+    expect(card.getByText('1 account')).toBeInTheDocument()
   })
 
   it('reads "Up to date" once today is done', async () => {
@@ -262,7 +346,6 @@ describe("TODAY's warm-up line", () => {
     for (const key of ['profile', 'status', 'region', 'session_1'] as const) {
       await adapter.markWarmupStep({ account_id: account.id, step: key, done: true })
     }
-    renderLine()
-    expect(await screen.findByText('Up to date')).toBeInTheDocument()
+    expect((await renderCard()).getByText('Up to date')).toBeInTheDocument()
   })
 })

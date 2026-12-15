@@ -21,6 +21,9 @@ Five tabs:
   focus on" - one line to add, a tap to solve; solved ones are kept, dated,
   behind "3 solved" - `Bottlenecks.tsx`, `bottlenecks`), the week
   as a calendar with a red now line and his own things on it (below), the
+  warm-up card (right under the calendar and always there, "a little bit more
+  visible for the students to actually find it": "4 to do today", or "Choose
+  your accounts" - opens `/warmup`, `WarmupCard.tsx`), the
   batch line ("put it on top of going
   out": one line, "Plan a batch" or "84 of 297 edited", that opens `/batch` -
   `BatchLine.tsx`; the list itself is never on TODAY), "Going out" (by campaign: videos out or
@@ -33,9 +36,7 @@ Five tabs:
   for all its notes in full under its row; read only - `CampaignNotes.tsx`;
   hidden until a campaign has a note), today's
   sessions, the Trybe timer with "+1 video" (`trybe_videos`; counted today,
-  this week and this month, from the rows), the warm-up line ("4 to do
-  today", opens `/warmup` - `WarmupLine.tsx`; only there while a new account
-  has a checklist), a countdown "Used for warm-ups", and one "Hook
+  this week and this month, from the rows), a countdown "Used for warm-ups", and one "Hook
   generation" button (`/hooks`, `Hooks.tsx`). No posts row.
   **The calendar is also his own** (`MyWeek.tsx`, `src/data/calendar.ts`), at
   his request: "make it so people can add their own stuff inside of the
@@ -69,11 +70,18 @@ Five tabs:
   or EDIT backlog coming back: it is his own new request, and the one place
   filmed and edited are counted. It never touches a video, a POST box or the
   money, and never reads the cutter.
-- **Warm-up** (`/warmup`, `Warmup.tsx`, `src/data/warmupChecklist.ts`): the
-  checklist every new Instagram, TikTok or Facebook account gets, at his
+- **Warm-up** (`/warmup`, `Warmup.tsx`, `src/data/warmupChecklist.ts`): a
+  checklist for a new Instagram, TikTok or Facebook account, at his
   request ("whenever I create an account it needs to be warmed directly and
-  it could be a system implemented in the planner"). Counted from the day the
-  account was added: set up on day 1 (profile, status screen clean, countries
+  it could be a system implemented in the planner"). **He picks the accounts,
+  and can pick again** ("I want to choose the accounts I want to warm up...
+  some accounts don't need warmup, and it's annoying to remove all of them"):
+  nothing is ever put on the list for him. "Choose accounts"
+  (`WarmupChooser.tsx`) is the whole page while nothing is picked and a sheet
+  after that; what was ticked on an account he drops is kept, and a finished
+  one can be picked again. A campaign's Accounts also link here ("Warm up an
+  account"). Counted from the day the
+  account was picked: set up on day 1 (profile, status screen clean, countries
   only if the brief checks them), a 15-30 minute scroll session on days 1 and
   2, a warm-up post on day 3, the first brand video once the account is ready,
   "are the first videos being shown" two days after that, and a verdict on day
@@ -84,8 +92,8 @@ Five tabs:
   step, one tap to tick; what a step means, how to do it in numbered steps
   ("add context on... how to do a creator account") and where it is in the
   platform's app open on a tap on its name. Every tick is a `warmup_marks` row, only ever added
-  (an un-tick is a row with `done` false; the latest row is the state).
-  "Not a new account" puts one aside. It comes from his framework checked
+  (an un-tick is a row with `done` false; the latest row is the state), and so
+  is picking one (`picked`). It comes from his framework checked
   against research (`reports/Social account warm up framework.md`), and two
   things from that are deliberate: there is **no "warm-up post must hit
   1,000" test** (a normal new account's video lands in the low hundreds, so

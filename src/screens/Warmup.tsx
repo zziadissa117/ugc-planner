@@ -1,9 +1,13 @@
-// WARM-UP - the checklist every new account gets, opened from TODAY's warm-up
-// line (src/components/WarmupLine.tsx). His request: "whenever I create an
-// account it needs to be warmed directly and it could be a system implemented
-// in the planner."
+// WARM-UP - the checklist for the accounts he picks, opened from TODAY's
+// warm-up card (src/components/WarmupCard.tsx) and from a campaign's accounts.
+// His request: "whenever I create an account it needs to be warmed directly
+// and it could be a system implemented in the planner."
 //
-// One card per new account, in the campaigns' own order. The first card with
+// Which accounts are on it is his choice and can be made again at any time
+// ("Choose accounts", WarmupChooser.tsx): none is ever put here for him. With
+// nothing picked, choosing is the whole page.
+//
+// One card per account, in the campaigns' own order. The first card with
 // something waiting opens by itself; the rest stay one line tall. A step is
 // one line: its circle ticks it in one tap, and the tick stays where it is -
 // nothing reorders. What a step means, how to do it, where it is in the
@@ -28,14 +32,17 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { CheckIcon, ChevronDownIcon, PlatformGlyph } from '../components/icons'
+import { Sheet } from '../components/Sheet'
 import { buttonClass } from '../components/styles'
-import { Card, Disclosure, ScreenHeader } from '../components/ui'
+import { Button, Card, Disclosure, ScreenHeader } from '../components/ui'
+import { WarmupChooser } from '../components/WarmupChooser'
 import { localToday } from '../data/local/LocalAdapter'
 import {
   COUNTRIES_FIRST,
   COUNTRIES_TO_RESTRICT,
   WARMUP_DAYS,
-  WARMUP_SKIPPED,
+  chooseWarmup,
+  handleOf,
   loadWarmup,
   warmupToDo,
   type StepStatus,
@@ -47,12 +54,6 @@ import { useData } from '../data/useData'
 import { useLoaded } from '../data/useLoaded'
 import { useTimers } from '../warmupTimers'
 
-/** The handle as he reads it, or the app's words for a blank. */
-function handleOf(handle: string | null): string {
-  const clean = (handle ?? '').trim().replace(/^@+/, '')
-  return clean === '' ? 'not saved yet' : `@${clean}`
-}
-
 type Mark = (accountId: string, step: WarmupMarkKey, done: boolean) => Promise<void>
 
 export function Warmup() {
@@ -60,8 +61,10 @@ export function Warmup() {
   const today = localToday()
   const [state, reload] = useLoaded(() => loadWarmup(data, today), [data, today])
 
+  const [choosing, setChoosing] = useState(false)
+
   if (!state) return null
-  const { warming, aside } = state
+  const { warming, choices } = state
   const toDo = warmupToDo(warming)
   const firstWaiting = warming.findIndex((row) => row.toDo > 0)
 
@@ -69,68 +72,72 @@ export function Warmup() {
     await data.markWarmupStep({ account_id: accountId, step, done })
     await reload()
   }
+  const choose = async (picked: ReadonlySet<string>) => {
+    await chooseWarmup(data, choices, picked)
+    await reload()
+    setChoosing(false)
+  }
 
   return (
     <section className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-      <ScreenHeader
-        kicker="Warm-up"
-        title={
-          warming.length === 0 ? (
-            'No new accounts'
-          ) : toDo > 0 ? (
-            <span className="numeric">{toDo} to do today</span>
-          ) : (
-            <span className="flex items-center gap-3">
-              <CheckIcon className="draw-check h-8 w-8" />
-              Up to date
-            </span>
-          )
-        }
-        meta={
-          warming.length === 0
-            ? 'Add Instagram, TikTok or Facebook to a campaign and its checklist starts here.'
-            : `${warming.length} new ${warming.length === 1 ? 'account' : 'accounts'}`
-        }
-      />
+      {warming.length > 0 ? (
+        <ScreenHeader
+          kicker="Warm-up"
+          title={
+            toDo > 0 ? (
+              <span className="numeric">{toDo} to do today</span>
+            ) : (
+              <span className="flex items-center gap-3">
+                <CheckIcon className="draw-check h-8 w-8" />
+                Up to date
+              </span>
+            )
+          }
+        />
+      ) : choices.length > 0 ? (
+        <ScreenHeader
+          kicker="Warm-up"
+          title="Choose accounts"
+          meta="Pick the ones to warm up. You can change this any time."
+        />
+      ) : (
+        <ScreenHeader
+          kicker="Warm-up"
+          title="No accounts yet"
+          meta="Add Instagram, TikTok or Facebook to a campaign, then pick it here."
+        />
+      )}
 
-      {warming.length === 0 ? (
-        <Link to="/campaigns" className={`${buttonClass('quiet', 'small')} self-start`}>
+      {warming.length > 0 ? (
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-4">
+            <p className="text-base text-text-dim">
+              {warming.length} {warming.length === 1 ? 'account' : 'accounts'}
+            </p>
+            <Button size="small" onClick={() => setChoosing(true)}>
+              Choose accounts
+            </Button>
+          </div>
+          <ul aria-label="Accounts warming up" className="flex flex-col gap-3">
+            {warming.map((row, index) => (
+              <AccountCard key={row.account.id} row={row} startOpen={warming.length === 1 || index === firstWaiting} onMark={mark} />
+            ))}
+          </ul>
+        </div>
+      ) : choices.length > 0 ? (
+        <WarmupChooser choices={choices} onSave={choose} />
+      ) : (
+        <Link to="/campaigns" className={`${buttonClass('now')} self-start`}>
           Campaigns
         </Link>
-      ) : (
-        <ul aria-label="New accounts" className="flex flex-col gap-3">
-          {warming.map((row, index) => (
-            <AccountCard key={row.account.id} row={row} startOpen={warming.length === 1 || index === firstWaiting} onMark={mark} />
-          ))}
-        </ul>
       )}
 
       <Stuck />
 
-      {aside.length > 0 ? (
-        <Disclosure summary="Put aside" trailing={String(aside.length)}>
-          <ul className="flex flex-col divide-y divide-rule">
-            {aside.map((row) => (
-              <li key={row.account.id} className="flex min-h-tap items-center gap-3 py-2">
-                <PlatformGlyph platform={row.account.platform} className="h-5 w-5 shrink-0 text-state-later" />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="break-all text-base font-semibold text-text-dim">{handleOf(row.account.handle)}</span>
-                  <span className="meta text-state-later">
-                    {row.campaign.name} · {row.reason === 'judged' ? 'Judged' : 'Not new'}
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  aria-label={`Bring back ${row.account.platform} ${handleOf(row.account.handle)}`}
-                  onClick={() => void mark(row.account.id, row.reason === 'judged' ? 'verdict' : WARMUP_SKIPPED, false)}
-                  className="meta shrink-0 font-semibold text-brand transition-colors duration-200 hover:text-text"
-                >
-                  Bring back
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Disclosure>
+      {choosing ? (
+        <Sheet title="Choose accounts" onClose={() => setChoosing(false)}>
+          <WarmupChooser choices={choices} inSheet onSave={choose} />
+        </Sheet>
       ) : null}
     </section>
   )
@@ -181,13 +188,6 @@ function AccountCard({ row, startOpen, onMark }: { row: WarmupAccount; startOpen
                 />
               ))}
             </ul>
-            <button
-              type="button"
-              onClick={() => void onMark(account.id, WARMUP_SKIPPED, true)}
-              className={`${buttonClass('ghost', 'small')} mt-1 self-start !px-2`}
-            >
-              Not a new account
-            </button>
           </div>
         ) : null}
       </Card>

@@ -517,25 +517,15 @@ describe('going out', () => {
   })
 })
 
-describe('the warm-up line', () => {
-  it('sits on the timer while a new account has a checklist, and opens it', async () => {
-    const campaign = await adapter.createCampaign({
-      name: 'Pumpfun',
-      company: null,
-      default_setup: 'face',
-      posts_per_week: 7,
-      pay_per_video_cents: 1000,
-      cycle_size: null,
-    })
-    await adapter.addCampaignAccount({ campaign_id: campaign.id, platform: 'Instagram', handle: 'pump.daily' })
+describe('the warm-up card', () => {
+  it('is always there, right under the calendar and above the batch, and opens the checklist', async () => {
     renderScreen()
-    const line = await screen.findByRole('link', { name: /Warm-up/ })
-    expect(line).toHaveAttribute('href', '/warmup')
-    expect(within(line).getByText(/to do today/)).toBeInTheDocument()
-    const timer = screen.getByRole('region', { name: 'Timer' })
-    expect(line.compareDocumentPosition(timer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    const trybeTimer = screen.getByRole('region', { name: 'Trybe videos' })
-    expect(trybeTimer.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const card = await screen.findByRole('link', { name: /Warm-up/ })
+    expect(card).toHaveAttribute('href', '/warmup')
+    const week = await screen.findByRole('region', { name: 'My week' })
+    const batch = await screen.findByRole('link', { name: /Batch/ })
+    expect(week.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(card.compareDocumentPosition(batch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
 

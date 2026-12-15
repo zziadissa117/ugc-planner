@@ -838,10 +838,11 @@ create table bottlenecks (
 
 create index on bottlenecks (user_id, created_at);
 
--- One tick on a new account's warm-up checklist (/warmup). "Whenever I create
--- an account it needs to be warmed directly": each new Instagram, TikTok or
--- Facebook account gets the same dated steps (src/data/warmupChecklist.ts),
--- and a tap on one writes a row here. Only ever added - un-ticking is a row
+-- One tick on an account's warm-up checklist (/warmup). "Whenever I create
+-- an account it needs to be warmed directly": each Instagram, TikTok or
+-- Facebook account he picks gets the same dated steps
+-- (src/data/warmupChecklist.ts), and a tap on one writes a row here. So does
+-- picking the account, or dropping it: the step 'picked'. Only ever added - un-ticking is a row
 -- with done false - so the latest row for an account's step is its state and
 -- two devices can never disagree about a row. It gates nothing: an account
 -- can be posted from on the day it is made.

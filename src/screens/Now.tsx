@@ -3,15 +3,15 @@
 //   1. My week        - the week he placed in the quiz, as a calendar, "on
 //                       top of everything", a red line at the time it is
 //                       now, and his own things on it in his own colours
-//                       (MyWeek.tsx)
+//                       (MyWeek.tsx). Right under it, the warm-up card
+//                       (WarmupCard.tsx, opens /warmup): always there, so
+//                       students find it
 //   2. Going out      - by campaign, the videos out or scheduled today (or
 //                       this week) against what it owes, read only
 //                       (GoingOut.tsx)
 //   3. Today          - the session on now or next, and the day's sessions
 //   4. Trybe videos   - the Trybe timer, "+1 video", today's and the week's count
-//   5. Timer          - a plain countdown, used for warm-ups, and above it
-//                       the warm-up line while a new account has a checklist
-//                       (WarmupLine.tsx, opens /warmup)
+//   5. Timer          - a plain countdown, used for warm-ups
 //   6. Hooks          - one button into hook generation (/hooks)
 //
 // No posts row: "Don't have a Posts button in the Today section. It makes no
@@ -30,7 +30,7 @@ import { GoingOut } from '../components/GoingOut'
 import { SparkIcon } from '../components/icons'
 import { MyWeek } from '../components/MyWeek'
 import { TrybeTimer, WarmupCountdown } from '../components/TodayTimers'
-import { WarmupLine } from '../components/WarmupLine'
+import { WarmupCard } from '../components/WarmupCard'
 import { Card, ScreenHeader, SectionLabel, StateDot } from '../components/ui'
 import { buttonClass } from '../components/styles'
 import type { PlanBlock } from '../data'
@@ -117,6 +117,8 @@ export function Now() {
 
       <MyWeek blocks={blocks} minutesPerDay={minutesPerDay} events={events} look={look} now={now} onSaved={reload} />
 
+      <WarmupCard today={day} />
+
       {/* The batch sits right on top of Going out, one line tall. */}
       <div className="flex flex-col gap-3">
         <BatchLine today={day} />
@@ -135,12 +137,7 @@ export function Now() {
 
       <TrybeTimer minutes={trybeMinutes(minutesPerDay)} now={now} lit={recordingNow} />
 
-      {/* The checklist's line sits on the timer it is done with. It is not
-          there at all unless a new account is being warmed up. */}
-      <div className="flex flex-col gap-3">
-        <WarmupLine today={day} />
-        <WarmupCountdown />
-      </div>
+      <WarmupCountdown />
 
       <HookGeneration />
     </section>

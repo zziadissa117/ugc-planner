@@ -8,7 +8,7 @@
 // not: anything that only existed for an uploaded brief or contract.
 
 import 'fake-indexeddb/auto'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -275,6 +275,17 @@ describe('the accounts', () => {
     await renderCampaign()
     await screen.findAllByLabelText(/handle/)
     expect(screen.queryByText(WARNING)).toBeNull()
+  })
+
+  it('leads to warming one up, once there is one that can be', async () => {
+    const vertus = await bareCampaign()
+    await renderCampaign(vertus.id, 'Vertus')
+    await screen.findByRole('alert')
+    expect(screen.queryByRole('link', { name: 'Warm up an account' })).toBeNull()
+
+    cleanup()
+    await renderCampaign()
+    expect(await screen.findByRole('link', { name: 'Warm up an account' })).toHaveAttribute('href', '/warmup')
   })
 
   it('adds a platform, ready to post from, and takes its username', async () => {

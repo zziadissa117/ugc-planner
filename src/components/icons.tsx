@@ -224,6 +224,16 @@ export function MutedIcon(props: IconProps) {
   )
 }
 
+/** Warm-up: a flame, with a smaller one inside it. */
+export function FlameIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12.5 3.5c.5 3.25 5.25 5.25 5.25 10.25a5.75 5.75 0 0 1-11.5 0c0-2.25 1-3.75 2.25-5 .25 1.5 1 2.25 1.75 2.5-.25-3 .5-5.75 2.25-7.75Z" />
+      <path d="M12.25 13.25c.25 1.25 1.75 1.75 1.75 3.5a2 2 0 0 1-4 0c0-1.5 1.5-2 2.25-3.5Z" />
+    </Icon>
+  )
+}
+
 /** The Post screen's second view - a core with three linked points. */
 /** Analytics: three bars on a baseline. */
 export function ChartIcon(props: IconProps) {

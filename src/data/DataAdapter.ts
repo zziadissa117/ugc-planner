@@ -426,15 +426,15 @@ export interface DataAdapter {
 
   // --- Warm-up checklist --------------------------------------------------------
   //
-  // The steps a new account gets (src/data/warmupChecklist.ts). Every tick is
+  // The steps an account he picked gets (src/data/warmupChecklist.ts). Every tick is
   // a warmup_marks row, only ever added: the latest row for an account's step
   // is its state. It gates nothing - posting never waits on it.
 
   /** Every mark, oldest first. */
   listWarmupMarks(): Promise<WarmupMark[]>
   /** Ticks one step of an account's checklist, or - with `done` false -
-   *  un-ticks it. 'skipped' is the one key that is not a step: the account is
-   *  not new, and is left off the list. */
+   *  un-ticks it. 'picked' is not a step: it puts the account on the list, or
+   *  takes it off. */
   markWarmupStep(input: { account_id: string; step: WarmupMarkKey; done: boolean }): Promise<WarmupMark>
 
   // --- His calendar -------------------------------------------------------------

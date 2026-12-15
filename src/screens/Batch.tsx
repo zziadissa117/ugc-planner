@@ -20,7 +20,7 @@
 import { useRef, useState } from 'react'
 
 import { CheckIcon, PlusIcon } from '../components/icons'
-import { buttonClass, INPUT_CLASS } from '../components/styles'
+import { buttonClass, INPUT_CLASS, TILE_CLASS } from '../components/styles'
 import { Card, Disclosure, ScreenHeader } from '../components/ui'
 import {
   batchRows,
@@ -140,7 +140,7 @@ function Setup({
   }
 
   return (
-    <section className="mx-auto flex w-full max-w-3xl flex-col gap-7">
+    <section className="flex w-full flex-col gap-7">
       <ScreenHeader kicker="Batch" title="Plan the batch" meta={span(firstDay, lastDay)} />
 
       <div className="flex flex-col gap-3">
@@ -188,7 +188,7 @@ function Setup({
         {rows.length === 0 ? (
           <p className="text-base text-text-dim">No campaigns yet.</p>
         ) : (
-          <Card className="divide-y divide-rule px-5">
+          <Card className="grid gap-x-12 sm:grid-cols-2 xl:grid-cols-3">
             {rows.map((row) => {
               const value = valueOf(row.campaign.id, row.videos)
               const note =
@@ -200,7 +200,7 @@ function Setup({
                       ? `Owes ${row.owes} for these days`
                       : null
               return (
-                <label key={row.campaign.id} className="flex min-h-tap items-center gap-3 py-2.5">
+                <label key={row.campaign.id} className="flex min-h-tap items-center gap-3 border-b border-rule py-2.5">
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className={`truncate text-base font-semibold ${value === 0 ? 'text-text-dim' : 'text-text'}`}>{row.campaign.name}</span>
                     {note ? <span className="meta truncate text-state-later">{note}</span> : null}
@@ -222,7 +222,7 @@ function Setup({
         )}
       </div>
 
-      <button type="button" onClick={start} disabled={total === 0 || starting} className={buttonClass('now', 'big')}>
+      <button type="button" onClick={start} disabled={total === 0 || starting} className={`${buttonClass('now', 'big')} sm:max-w-md`}>
         Start · {total} {total === 1 ? 'video' : 'videos'}
       </button>
     </section>
@@ -300,7 +300,7 @@ function Tracker({
   )
 
   return (
-    <section className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+    <section className="flex w-full flex-col gap-6">
       <ScreenHeader
         kicker="Batch"
         title={
@@ -335,7 +335,7 @@ function Tracker({
         </button>
       ) : null}
 
-      <ul aria-label="Campaigns in this batch" className="flex flex-col gap-3">
+      <ul aria-label="Campaigns in this batch" className="flex flex-col">
         {rows.map((row) => (
           <CampaignRow key={row.campaign.id} row={row} onPress={press} />
         ))}
@@ -382,7 +382,7 @@ function CampaignRow({
 
   return (
     <li>
-      <Card className="flex flex-col gap-3 px-4 py-3.5">
+      <Card className="flex flex-col gap-3 py-4">
         <div className="flex items-center gap-3">
           <span className={`min-w-0 flex-1 truncate text-base font-semibold ${done ? 'text-text-dim' : 'text-text'}`}>{campaign.name}</span>
           {done ? <CheckIcon aria-label="Done" className="draw-check h-5 w-5 shrink-0 text-text" /> : null}
@@ -396,7 +396,7 @@ function CampaignRow({
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-x-4">
           <Stage
             label="Filmed"
             count={tally.filmed}
@@ -472,8 +472,9 @@ function Stage({
   onPlus: () => void
 }) {
   return (
-    <div className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.03] py-1.5 pl-3 pr-1.5">
-      <span className="flex min-w-0 flex-col">
+    // Wide, the +1 stays by the number it changes rather than at the far edge.
+    <div className={`${TILE_CLASS} flex items-center justify-between gap-2 sm:justify-start sm:gap-4`}>
+      <span className="flex min-w-0 flex-col sm:w-24">
         <span className="meta text-state-later">{label}</span>
         <span className="numeric text-lg font-semibold text-text">
           {count}

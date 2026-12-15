@@ -88,7 +88,7 @@ Five tabs:
   14. The warm-up post is his ("on day 3 do a warm up post, if it performs
   good -> account ready, if not do another warm up post"): ticked when it is
   up, then "Did it do well?" - Yes makes the account ready, No adds another
-  one; optional once a brand video is out. One card per account, one line per
+  one; optional once a brand video is out. One section per account, one line per
   step, one tap to tick; what a step means, how to do it in numbered steps
   ("add context on... how to do a creator account") and where it is in the
   platform's app open on a tap on its name. Every tick is a `warmup_marks` row, only ever added
@@ -221,18 +221,38 @@ sales-call deck brought up to date (spec: the cutter repo's
 `docs/UGC_ROADMAP_STYLE.md`): near-black #0A0B0E with the deck's blue glow and
 a faint dot grid behind the top of each screen, the UGC Roadmap logo top-left,
 spaced blue capitals (`.kicker`) over bold cream titles (`.display`, #F4F3EF),
-grey body text (#B9BCC4), softly rounded dark cards with a hairline highlight
+grey body text (#B9BCC4), flat full-width sections under a hairline
 (`Card` / `CARD_CLASS`), one blue gradient pill for the main action
 (`buttonClass('now')`), quiet outlined pills for the rest, inputs that turn
 blue on focus. Big tabular numbers are still each screen's headline
 (`.numeric`, in the system face). It replaced the "instrument" look (pitch
-black, hairlines, no cards), which is gone everywhere.
+black). That one had no cards either, but this is not it coming back: the
+ground, the glow, the blue and the titles stay the deck's.
 
-- Build from `src/components/ui.tsx` (screen headers, section labels, cards,
-  buttons, disclosures, action tiles, state dots) and `styles.ts` (button,
-  input and card classes, the `Tone` type). Do not re-type long class strings
-  per screen. Full-page brand pages (the welcome and the quiz at `/start`)
-  use `src/components/roadmap.tsx`, the same look with its own page frame.
+**No cards, and full width.** He asked for both: "full width only and no more
+cards how i dont like em". Every screen uses the whole browser width (`w-full`
+inside `main`'s 1rem gutter, never a centered `max-w-*` column), and a section
+is flat: no box, no background, no rounded corners, no shadow, at most a
+hairline above it. `CARD_CLASS` keeps its name and is only that hairline;
+under a `SectionLabel`, which already draws one, a section needs nothing. A
+cell of a grid (a campaign, a term of the deal) is a hairline down its left
+side, blue when it is open (`TILE_CLASS`, `TILE_ON_CLASS`). Use the width with
+more columns, not longer buttons: cap a main button at `sm:max-w-md`. Still
+boxes, because they are things to tap or type in or they float over the page:
+tick boxes, pills, inputs, the calendar's events, `Sheet`, the Post toast.
+Still centered: the brand pages (`roadmap.tsx`: the welcome and the quiz).
+
+**POST has three layouts until he picks one**: `/post?layout=a` (stacked
+sections, the default), `?layout=b` (split view) and `?layout=c` (grid of
+boxes), pictured in `docs/layout-variations/`. They share every control and
+every write and differ only in where things sit. When he picks, delete the
+other two and the parameter.
+
+- Build from `src/components/ui.tsx` (screen headers, section labels, flat
+  sections, buttons, disclosures, action tiles, state dots) and `styles.ts`
+  (button, input, section and tile classes, the `Tone` type). Do not re-type
+  long class strings per screen. Full-page brand pages (the welcome and the
+  quiz at `/start`) use `src/components/roadmap.tsx`, the same look with its own page frame.
 - Motion is three springs in `src/motion.ts`, installed as CSS `linear()`
   easings (`.press`, `.pop-in`, `.settle-in`, `.draw-check`) and `useSpring`
   for numbers that roll. No animation library. Nothing loops except a running

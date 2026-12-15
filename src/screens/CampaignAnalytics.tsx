@@ -69,7 +69,7 @@ export function CampaignAnalytics() {
   }, [campaignId, data])
 
   return (
-    <section className="mx-auto flex max-w-3xl flex-col gap-6">
+    <section className="flex w-full flex-col gap-6">
       <Link to="/post" className={`${buttonClass('ghost', 'small')} -ml-3 self-start`}>
         <BackIcon className="h-4 w-4" />
         Post
@@ -86,7 +86,7 @@ export function CampaignAnalytics() {
 
       {state.kind === 'ready' ? (
         <>
-          <Card className="flex flex-col gap-3 p-5">
+          <Card className="flex flex-col gap-3 pt-5">
             <p className="kicker">This month</p>
             <p className="numeric font-bold leading-none text-text" style={{ fontSize: 'clamp(2.75rem, 14vw, 4rem)' }}>
               {count(state.views.monthViews)}
@@ -102,12 +102,12 @@ export function CampaignAnalytics() {
             {state.views.accounts.length === 0 ? (
               <p className="text-base text-text-dim">No accounts on this campaign yet. Add them on the campaign.</p>
             ) : (
-              <Card className="overflow-hidden">
+              <div>
                 <ul className="flex flex-col divide-y divide-rule">
                   {state.views.accounts.map((account) => {
                     const flag = viewFlag(account.last24)
                     return (
-                      <li key={account.key} className="flex flex-col gap-1.5 px-4 py-3.5 sm:px-5">
+                      <li key={account.key} className="flex flex-col gap-1.5 py-3.5">
                         <span className="flex items-center justify-between gap-3">
                           <span className="flex min-w-0 items-center gap-3">
                             <PlatformGlyph platform={account.platform} className="h-5 w-5 shrink-0 text-text-dim" />
@@ -137,7 +137,7 @@ export function CampaignAnalytics() {
                     )
                   })}
                 </ul>
-              </Card>
+              </div>
             )}
           </div>
         </>

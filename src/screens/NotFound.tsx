@@ -6,7 +6,7 @@ import { buttonClass } from '../components/styles'
 
 export function NotFound() {
   return (
-    <section className="mx-auto flex max-w-screen-sm flex-col gap-6">
+    <section className="flex w-full flex-col gap-6">
       <ScreenHeader title="No such screen" />
       <Link to="/" className={`${buttonClass('quiet')} self-start`}>
         <BackIcon className="h-4 w-4" />

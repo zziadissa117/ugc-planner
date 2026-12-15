@@ -294,7 +294,7 @@ export function Start() {
         {step === 'hours' ? (
           <>
             <Heading kicker={kicker('Your time')} title="How long is each recording day?" lead="The more time you give it, the faster you scale. Every session starts with Trybe videos." />
-            <div role="radiogroup" aria-label="Time per recording day" className="flex flex-col gap-3">
+            <div role="radiogroup" aria-label="Time per recording day" className="flex flex-col">
               {MINUTES_PER_DAY_OPTIONS.map((value, i) => {
                 const trybe = trybeMinutes(value)
                 return (
@@ -311,7 +311,7 @@ export function Start() {
                           third of 3 hours. Trybe first, then the rest. */}
                       <span aria-hidden className="relative flex h-2 w-full shrink-0 overflow-hidden rounded-full sm:w-44" style={{ background: 'rgba(255,255,255,0.06)' }}>
                         <span style={{ width: `${(trybe / LONGEST) * 100}%`, background: R.blue }} />
-                        <span style={{ width: `${((value - trybe) / LONGEST) * 100}%`, background: '#3B5BDB', borderLeft: `2px solid ${R.card}` }} />
+                        <span style={{ width: `${((value - trybe) / LONGEST) * 100}%`, background: '#3B5BDB', borderLeft: `2px solid ${R.bg}` }} />
                         {[60, 120].map((mark) => (
                           <span key={mark} className="absolute inset-y-0 w-px" style={{ left: `${(mark / LONGEST) * 100}%`, background: 'rgba(10,11,14,0.55)' }} />
                         ))}
@@ -392,12 +392,12 @@ export function Start() {
               lead={`${hours(minutes)} a recording day · ${hours(ideateMinutes(blocks))} of ideating · ${timezone.replace(/_/g, ' ')}`}
             />
             <WeekCalendar blocks={blocks} minutesPerDay={minutes} readOnly look={mine?.look} />
-            {/* The deck's rows: dark bars, a blue number, bold white name, grey text. */}
-            <ol className="flex flex-col gap-2">
+            {/* The deck's rows, flat: a blue number, bold white name, grey text. */}
+            <ol className="flex flex-col">
               {sortByWeek(blocks).map((b, i) => (
                 <li
                   key={`${b.weekday}-${b.start_minute}`}
-                  className="settle-in flex items-center gap-4 rounded-2xl px-4 py-3.5"
+                  className="settle-in flex items-center gap-4 py-3.5"
                   style={{ ...cardStyle(false), '--i': i } as CSSProperties}
                 >
                   <span
@@ -418,7 +418,7 @@ export function Start() {
                 </li>
               ))}
             </ol>
-            <div className="flex flex-col gap-4 rounded-2xl p-5 sm:flex-row sm:items-center" style={cardStyle(false)}>
+            <div className="flex flex-col gap-4 pt-5 sm:flex-row sm:items-center" style={cardStyle(false)}>
               <span
                 aria-hidden
                 className="flex size-10 shrink-0 items-center justify-center rounded-full"
@@ -467,7 +467,7 @@ export function Start() {
           ) : sent ? (
             <>
               <Heading kicker={tracked ? kicker('Your account') : 'Sign in'} title="Check your email" />
-              <div className="flex flex-col gap-4 rounded-2xl p-6" style={cardStyle(false)}>
+              <div className="flex flex-col gap-4 pt-6" style={cardStyle(false)}>
                 <Spot>
                   <CheckIcon className="h-5 w-5" strokeWidth={2.25} />
                 </Spot>

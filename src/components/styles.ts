@@ -53,6 +53,15 @@ export function buttonClass(variant: Variant = 'quiet', size: 'tap' | 'big' | 's
 export const INPUT_CLASS =
   'min-h-tap rounded-xl border border-edge bg-[#0f1116] px-4 text-text placeholder:text-state-later/80 transition-[border-color,box-shadow] duration-200 hover:border-edge-lit focus:border-brand focus:outline-none focus-visible:outline-none focus:ring-4 focus:ring-[#6585F5]/20'
 
-/** A card: the deck's dark panel with a hairline highlight along its top. */
-export const CARD_CLASS =
-  'rounded-2xl border border-edge bg-[linear-gradient(180deg,rgba(255,255,255,0.035)_0%,rgba(255,255,255,0.01)_100%)] bg-surface shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]'
+/** A section: flat and as wide as the page, with a hairline above it and
+ *  nothing else - no box, no background, no corners, no shadow. He asked for
+ *  it: "full width only and no more cards". It keeps the name it had when it
+ *  was a box. A section under a SectionLabel needs none of this: the label
+ *  already runs a hairline across the page. */
+export const CARD_CLASS = 'border-t border-edge'
+
+/** One cell of a grid - a campaign, a term of the deal, a figure: a hairline
+ *  down its left side, so the columns read without a box round each. */
+export const TILE_CLASS = 'border-l border-edge pl-3 sm:pl-4'
+/** ...and the cell that is open, or being typed in. */
+export const TILE_ON_CLASS = 'border-l border-brand pl-3 sm:pl-4'

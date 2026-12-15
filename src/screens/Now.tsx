@@ -3,7 +3,7 @@
 //   1. My week        - the week he placed in the quiz, as a calendar, "on
 //                       top of everything", a red line at the time it is
 //                       now, and his own things on it in his own colours
-//                       (MyWeek.tsx). Right under it, the warm-up card
+//                       (MyWeek.tsx). Right under it, the warm-up row
 //                       (WarmupCard.tsx, opens /warmup): always there, so
 //                       students find it
 //   2. Going out      - by campaign, the videos out or scheduled today (or
@@ -31,7 +31,7 @@ import { SparkIcon } from '../components/icons'
 import { MyWeek } from '../components/MyWeek'
 import { TrybeTimer, WarmupCountdown } from '../components/TodayTimers'
 import { WarmupCard } from '../components/WarmupCard'
-import { Card, ScreenHeader, SectionLabel, StateDot } from '../components/ui'
+import { ScreenHeader, SectionLabel, StateDot } from '../components/ui'
 import { buttonClass } from '../components/styles'
 import type { PlanBlock } from '../data'
 import { localToday } from '../data'
@@ -111,7 +111,7 @@ export function Now() {
     settings.minutes_per_day ?? blocks.find((b) => b.kind === 'record')?.duration_minutes ?? RECOMMENDED_MINUTES
 
   return (
-    <section className="mx-auto flex w-full max-w-3xl flex-col gap-8">
+    <section className="flex w-full flex-col gap-8">
       {/* At the top, at his request: what is holding him back. */}
       <Bottlenecks />
 
@@ -164,14 +164,14 @@ function TodaySessions({ blocks, sessions, now }: { blocks: PlanBlock[]; session
     <section className="flex flex-col gap-3" aria-label="Today's sessions">
       <SectionLabel>Sessions</SectionLabel>
       {blocks.length === 0 ? (
-        <Card className="flex flex-col items-start gap-3 p-5">
+        <div className="flex flex-col items-start gap-3 pt-1">
           <p className="text-base text-text-dim">No week saved yet.</p>
           <Link to="/start" className={buttonClass('now', 'small')}>
             Place your week
           </Link>
-        </Card>
+        </div>
       ) : (
-        <Card className="flex flex-col px-5">
+        <div className="flex flex-col">
           {sessions.length === 0 ? <p className="py-4 text-base text-text">No session today.</p> : null}
           {sessions.length > 0 ? (
             <ul className="flex flex-col divide-y divide-rule">
@@ -186,7 +186,7 @@ function TodaySessions({ blocks, sessions, now }: { blocks: PlanBlock[]; session
               <span className="text-state-later"> · {KIND_LABEL[next.block.kind]}</span>
             </p>
           ) : null}
-        </Card>
+        </div>
       )}
     </section>
   )

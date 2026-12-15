@@ -375,7 +375,7 @@ function Overview({
           {best.length > 0 ? (
             <section aria-label="Best videos" className="flex flex-col gap-4">
               <SectionLabel>Best videos</SectionLabel>
-              <ul className="-mx-4 grid snap-x auto-cols-[31%] grid-flow-col gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid-flow-row sm:grid-cols-5 sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
+              <ul className="-mx-4 grid snap-x auto-cols-[31%] grid-flow-col gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid-flow-row sm:grid-cols-5 sm:overflow-visible lg:grid-cols-8 sm:px-0 [&::-webkit-scrollbar]:hidden">
                 {best.map((video, index) => (
                   <li key={video.id} className="settle-in snap-start" style={{ '--i': index } as CSSProperties}>
                     <VideoTile video={video} context={nameOf(video)} />
@@ -625,7 +625,7 @@ function Standouts({ title, videos, onNote }: { title: string; videos: readonly 
       <h3 id={id} className="label text-state-later">
         {title}
       </h3>
-      <ul aria-labelledby={id} className="grid grid-cols-3 gap-3">
+      <ul aria-labelledby={id} className="grid grid-cols-3 gap-3 lg:grid-cols-4 xl:grid-cols-5">
         {videos.map((video, index) => (
           <li key={video.id} className="settle-in" style={{ '--i': index } as CSSProperties}>
             <VideoTile video={video} onNote={onNote ? () => onNote(video) : undefined} />
@@ -643,7 +643,7 @@ function VideoGrid({ videos }: { videos: readonly IdeateVideo[] }) {
   return (
     <section aria-label="Videos" className="flex flex-col gap-4">
       <SectionLabel trailing={count(videos.length)}>Videos</SectionLabel>
-      <ul className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:grid-cols-6">
+      <ul className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-8">
         {visible.map((video, index) => (
           <li key={video.id} className="settle-in" style={{ '--i': index % PAGE } as CSSProperties}>
             <VideoTile video={video} />
@@ -670,7 +670,7 @@ function VideoGrid({ videos }: { videos: readonly IdeateVideo[] }) {
 function Headline({ stats, label, campaign = false }: { stats: VideoStats; label: string; campaign?: boolean }) {
   const unread = stats.posted - stats.read
   return (
-    <Card role="group" aria-label={label} className="settle-in flex flex-col gap-6 p-5 sm:p-6">
+    <Card role="group" aria-label={label} className="settle-in flex flex-col gap-6 pt-6">
       <dl className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4">
         <Figure label="Videos out" value={count(stats.posted)} />
         <Figure label="Total views" value={stats.total === null ? '—' : headlineViews(stats.total)} exact={stats.total} />
@@ -814,7 +814,7 @@ function StatTable<T>({
   return (
     <section aria-label={label} className="flex flex-col gap-4">
       <SectionLabel>{label}</SectionLabel>
-      <Card className="px-4 sm:px-5">
+      <div>
         <div aria-hidden className={`${grid.row} label gap-x-3 border-b border-rule py-3 text-state-later`}>
           <span className="hidden sm:block">{leadLabel}</span>
           {columns.map((column) => (
@@ -831,7 +831,7 @@ function StatTable<T>({
                   type="button"
                   aria-label={describe?.(row)}
                   onClick={() => onPick(row)}
-                  className={`${grid.row} -mx-2 w-[calc(100%+1rem)] items-center gap-x-3 gap-y-2 rounded-lg px-2 py-3.5 text-left transition-colors duration-200 hover:bg-white/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand`}
+                  className={`${grid.row} items-center gap-x-3 gap-y-2 w-full py-3.5 text-left transition-colors duration-200 hover:bg-white/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand`}
                 >
                   {cells(row)}
                 </button>
@@ -841,7 +841,7 @@ function StatTable<T>({
             </li>
           ))}
         </ul>
-      </Card>
+      </div>
     </section>
   )
 }
@@ -883,7 +883,7 @@ function DayChart({ rows }: { rows: readonly DayRow[] }) {
   return (
     <section aria-label="By day" className="flex flex-col gap-4">
       <SectionLabel>By day</SectionLabel>
-      <Card className="flex flex-col gap-5 p-5 sm:p-6">
+      <div className="flex flex-col gap-5">
         <p aria-live="polite" className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="text-base font-semibold text-text">{dayLabel(current.day)}</span>
           <span className="meta numeric text-text-dim">{plural(current.videos, 'video')}</span>
@@ -900,7 +900,7 @@ function DayChart({ rows }: { rows: readonly DayRow[] }) {
             if (event.pointerType === 'mouse') setActive(null)
           }}
           onKeyDown={onKeyDown}
-          className="flex cursor-crosshair touch-pan-y flex-col gap-4 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4 focus-visible:ring-offset-surface"
+          className="flex cursor-crosshair touch-pan-y flex-col gap-4 outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4 focus-visible:ring-offset-ink"
         >
           <Bars caption="Videos" top={count(maxVideos)} values={rows.map((r) => (r.videos > 0 ? r.videos : null))} max={maxVideos} active={index} />
           <Bars caption="Average views" top={compactViews(maxAverage)} values={rows.map((r) => r.average)} max={maxAverage} active={index} />
@@ -925,7 +925,7 @@ function DayChart({ rows }: { rows: readonly DayRow[] }) {
             ))}
           </tbody>
         </table>
-      </Card>
+      </div>
     </section>
   )
 }
@@ -1020,7 +1020,7 @@ function VideoTile({ video, context, onNote }: { video: IdeateVideo; context?: s
     <div className="flex min-w-0 flex-col gap-2">
       <div
         title={title}
-        className="group relative aspect-[9/16] overflow-hidden rounded-xl border border-edge bg-surface-raised transition-[border-color,transform] duration-200 hover:border-edge-lit has-[>a:active]:scale-[0.97]"
+        className="group relative aspect-[9/16] overflow-hidden bg-surface-raised transition-[filter,transform] duration-200 hover:brightness-110 has-[>a:active]:scale-[0.97]"
       >
         <Preview video={video} />
         {url ? (
@@ -1029,7 +1029,7 @@ function VideoTile({ video, context, onNote }: { video: IdeateVideo; context?: s
             target="_blank"
             rel="noreferrer"
             aria-label={`${name}, opens on ${primary.platform}`}
-            className="absolute inset-0 rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
+            className="absolute inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
           />
         ) : (
           <span role="img" aria-label={name} className="absolute inset-0" />
@@ -1073,7 +1073,7 @@ function VideoTile({ video, context, onNote }: { video: IdeateVideo; context?: s
             type="button"
             aria-label={`Note on this video: ${name}`}
             onClick={onNote}
-            className="meta -mx-1 mt-0.5 self-start rounded-md px-1 py-1 font-semibold text-brand transition-colors duration-200 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            className="meta -mx-1 mt-0.5 self-start px-1 py-1 font-semibold text-brand transition-colors duration-200 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
             Note
           </button>
@@ -1108,7 +1108,7 @@ function useNear(ref: RefObject<Element | null>): boolean {
 }
 
 /** The first frame of the video file - never playing - or the picture. With
- *  no preview at all, or one that will not load, a plain card with the
+ *  no preview at all, or one that will not load, a plain tile with the
  *  caption's first line, or the day it went out. */
 function Preview({ video }: { video: IdeateVideo }) {
   const box = useRef<HTMLSpanElement>(null)

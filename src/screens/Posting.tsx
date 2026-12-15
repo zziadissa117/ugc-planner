@@ -11,15 +11,21 @@
 // no video behind it yet, one is created. See src/data/posting.ts.
 //
 // The screen is about getting the posts done. "X of Y posts done today" is
-// the headline; what the day made sits under it, smaller. Each campaign is a
-// card in the UGC Roadmap look, and a ticked box is solid green - the posted
-// state, readable at arm's length. Every account he has switched on is a row,
+// the headline; what the day made sits beside or under it, smaller. Each
+// campaign is a flat section the width of the page, and a ticked box is solid
+// green - the posted state, readable at arm's length. Every account he has switched on is a row,
 // whatever its warm-up status: accounts are ready to post from the start, and
 // nothing on this screen mentions warming up.
+//
+// Three layouts are here for him to choose from, side by side in the browser:
+// /post?layout=a (stacked sections, what /post shows until he picks),
+// ?layout=b (split view) and ?layout=c (grid of boxes). They share every
+// control and every write and differ only in where things sit. Once he picks,
+// the other two go.
 
 import { useCallback, useEffect, useId, useMemo, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import {
   ChartIcon,
@@ -55,6 +61,8 @@ import {
   unmarkAllToday,
   unmarkPosted,
   type PostingBoard,
+  type PostingCell,
+  type PostingRow,
 } from '../data/posting'
 import { ensureTodaysQuota } from '../data/today'
 import { useData } from '../data/useData'
@@ -77,6 +85,13 @@ interface Loaded {
 }
 
 const VIEW_KEY = 'ugc-planner.post_view'
+
+/** Stacked sections, split view, grid of boxes. */
+type PostLayout = 'a' | 'b' | 'c'
+
+function layoutFrom(value: string | null): PostLayout {
+  return value === 'b' || value === 'c' ? value : 'a'
+}
 
 /** A round icon button - the view switch, the analytics link, the arrows on
  *  Arrange, the sound. The kit's pill (buttonClass) is for words. Split so
@@ -131,6 +146,8 @@ export function Posting({ load = loadPostizPosts }: { load?: typeof loadPostizPo
   const narrow = useNarrowScreen()
   const [reminder, setReminder] = useState<string | null>(null)
   const [arranging, setArranging] = useState(false)
+  const [params] = useSearchParams()
+  const layout = layoutFrom(params.get('layout'))
 
   const changeView = useCallback((next: 'list' | 'network') => {
     setView(next)
@@ -187,6 +204,7 @@ export function Posting({ load = loadPostizPosts }: { load?: typeof loadPostizPo
   // screen uses: a deliverable counts once, the first time it goes out
   // anywhere, however many platforms it then goes to.
   const tally = useMemo(() => tallyBoards(boards), [boards])
+  const across = useMemo(() => squaresAcross(boards), [boards])
 
   // Off the earnings history, not recomputed from the posts: what each tick
   // paid was written when he ticked it, so the figure cannot move because a
@@ -316,7 +334,7 @@ export function Posting({ load = loadPostizPosts }: { load?: typeof loadPostizPo
             it, so nothing eats into the graph's room. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3">
           <div className="pointer-events-auto">{toggleButton}</div>
-          <div className="pointer-events-auto flex flex-col items-end gap-3 rounded-2xl border border-edge bg-ink/70 px-4 py-3 backdrop-blur-md">
+          <div className="pointer-events-auto flex flex-col items-end gap-3">
             <PostsDone posted={tally.posted} owed={tally.owed} compact />
             <MadeToday cents={earned} compact />
           </div>
@@ -358,7 +376,7 @@ export function Posting({ load = loadPostizPosts }: { load?: typeof loadPostizPo
   }
 
   return (
-    <section className="mx-auto flex max-w-3xl flex-col gap-6">
+    <section className="flex w-full flex-col gap-6">
       {/* The one way into the network view - a small button rather than its
           own tab, because it is a second way to look at the same boxes, not
           another place in the app. */}
@@ -379,7 +397,7 @@ export function Posting({ load = loadPostizPosts }: { load?: typeof loadPostizPo
       />
 
       {boards.length === 0 ? (
-        <Card className="flex flex-col items-start gap-4 p-6">
+        <Card className="flex flex-col items-start gap-4 pt-6">
           <p className="text-lg font-semibold text-text">No campaigns yet.</p>
           <Link to="/campaigns/new" className={buttonClass('now')}>
             Add a campaign
@@ -387,54 +405,89 @@ export function Posting({ load = loadPostizPosts }: { load?: typeof loadPostizPo
         </Card>
       ) : null}
 
-      {/* The score: posts first, money under it. Side income is his alone. */}
-      {boards.length > 0 || owner ? (
-        <Card className="flex flex-col gap-5 p-5">
-          {boards.length > 0 ? <PostsDone posted={tally.posted} owed={tally.owed} /> : null}
-          <div className={`flex flex-col gap-3 ${boards.length > 0 ? 'border-t border-rule pt-4' : ''}`}>
-            <MadeToday cents={earned} />
-            {owner ? (
-              <SideIncomeToday
-                entries={loaded.side}
-                onAdd={async (entry) => {
-                  playCashRegister()
-                  await data.addSideIncome({ ...entry, earned_on: today })
-                  await reload()
-                }}
-                onDelete={async (id) => {
-                  await data.deleteSideIncome(id)
-                  await reload()
-                }}
-              />
-            ) : null}
-          </div>
-        </Card>
-      ) : null}
-
-      {boards.length > 0 ? (
-        <div className="flex flex-col gap-4">
-          {boards.map((board, index) => (
-            <div key={board.campaign.id} className="settle-in" style={{ '--i': index } as CSSProperties}>
-              <CampaignBoard
-                board={board}
-                made={earnedOnDate(
-                  loaded.events.filter((event) => event.campaign_id === board.campaign.id),
-                  today,
-                )}
-                busy={busy}
-                owner={owner}
-                linedUp={linedUp}
-                onToggle={(account, slot, post) => void toggle(board, account, slot, post)}
-                onCheckAll={() => void checkAll(board)}
-                onUncheckAll={() => void uncheckAll(board)}
-              />
+      {/* Split view: the score holds still on the left while the campaigns
+          scroll on the right. Below that width, and in the other two, the
+          score sits on top. */}
+      <div className={`flex flex-col gap-6 ${layout === 'b' ? 'wide:grid wide:grid-cols-[20rem_minmax(0,1fr)] wide:items-start wide:gap-x-12' : ''}`}>
+        {/* The score: posts first, money after it. Side income is his alone. */}
+        {boards.length > 0 || owner ? (
+          <Card className={SCORE[layout]}>
+            {boards.length > 0 ? <PostsDone posted={tally.posted} owed={tally.owed} layout={layout} /> : null}
+            <div className={`${MONEY[layout]} ${boards.length > 0 ? MONEY_AFTER[layout] : ''}`}>
+              <MadeToday cents={earned} short={layout === 'c'} />
+              {owner ? (
+                <SideIncomeToday
+                  entries={loaded.side}
+                  onAdd={async (entry) => {
+                    playCashRegister()
+                    await data.addSideIncome({ ...entry, earned_on: today })
+                    await reload()
+                  }}
+                  onDelete={async (id) => {
+                    await data.deleteSideIncome(id)
+                    await reload()
+                  }}
+                />
+              ) : null}
             </div>
-          ))}
-        </div>
-      ) : null}
+          </Card>
+        ) : null}
+
+        {boards.length > 0 ? (
+          <div className="flex min-w-0 flex-col">
+            {boards.map((board, index) => (
+              <div key={board.campaign.id} className="settle-in" style={{ '--i': index } as CSSProperties}>
+                <CampaignBoard
+                  board={board}
+                  layout={layout}
+                  across={across}
+                  made={earnedOnDate(
+                    loaded.events.filter((event) => event.campaign_id === board.campaign.id),
+                    today,
+                  )}
+                  busy={busy}
+                  owner={owner}
+                  linedUp={linedUp}
+                  onToggle={(account, slot, post) => void toggle(board, account, slot, post)}
+                  onCheckAll={() => void checkAll(board)}
+                  onUncheckAll={() => void uncheckAll(board)}
+                />
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </div>
       <SubmitReminder campaign={reminder} onDone={() => setReminder(null)} />
     </section>
   )
+}
+
+/** Where the score's two halves sit in each layout: a strip across the top, a
+ *  column down the left, one line. */
+const SCORE: Record<PostLayout, string> = {
+  a: 'flex flex-col gap-5 pt-5 wide:flex-row wide:items-center wide:gap-12',
+  b: 'flex flex-col gap-5 pt-5 wide:sticky wide:top-20',
+  c: 'flex flex-wrap items-center gap-x-4 gap-y-2 pt-3 sm:gap-x-8',
+}
+const MONEY: Record<PostLayout, string> = {
+  a: 'flex flex-col gap-3',
+  b: 'flex flex-col gap-3',
+  // On a phone its two parts join the line themselves, so the amount sits
+  // beside the count and only side income goes under it.
+  c: 'contents sm:flex sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-2',
+}
+/** ...and the hairline between them, where there is one. */
+const MONEY_AFTER: Record<PostLayout, string> = {
+  a: 'border-t border-rule pt-4 wide:min-w-[20rem] wide:border-l wide:border-t-0 wide:pl-12 wide:pt-0',
+  b: 'border-t border-rule pt-4',
+  c: '',
+}
+
+/** How many squares go across in the grid of boxes: enough for the campaign
+ *  with the most, so it fills the width and every square is the same size. Off
+ *  what is owed, never what is ticked - a tap must not resize the grid. */
+function squaresAcross(boards: readonly PostingBoard[]): number {
+  return Math.min(12, Math.max(8, ...boards.map((board) => board.rows.length * (board.quota + 1))))
 }
 
 /** Puts the campaigns in the order he wants them on the Post screen: one
@@ -470,7 +523,7 @@ function ArrangeCampaigns({
   }
 
   return (
-    <section className="mx-auto flex max-w-3xl flex-col gap-6">
+    <section className="flex w-full flex-col gap-6">
       <ScreenHeader
         kicker="Post"
         title="Arrange"
@@ -482,10 +535,10 @@ function ArrangeCampaigns({
         }
       />
 
-      <Card className="overflow-hidden">
+      <Card>
         <ol className="flex flex-col divide-y divide-rule">
           {campaigns.map((campaign, index) => (
-            <li key={campaign.id} className="flex items-center gap-3 px-4 py-3 sm:px-5">
+            <li key={campaign.id} className="flex items-center gap-3 py-3">
               {/* The deck's numbered spot. */}
               <span
                 aria-hidden
@@ -562,7 +615,17 @@ function SubmitReminder({ campaign, onDone }: { campaign: string | null; onDone:
  *  owed. "Post is about completing posts" - so this is the big number, and it
  *  turns green only once the day is actually filled, the same posted state
  *  the boxes use. Under it, one segment per deliverable owed. */
-function PostsDone({ posted, owed, compact = false }: { posted: number; owed: number; compact?: boolean }) {
+function PostsDone({
+  posted,
+  owed,
+  layout = 'b',
+  compact = false,
+}: {
+  posted: number
+  owed: number
+  layout?: PostLayout
+  compact?: boolean
+}) {
   const done = owed > 0 && posted >= owed
   const rises = useRises(posted)
   const figure = (
@@ -583,14 +646,41 @@ function PostsDone({ posted, owed, compact = false }: { posted: number; owed: nu
     )
   }
 
+  const bar = owed > 0 ? <DayBar posted={posted} owed={owed} done={done} /> : null
+
+  // One line: the count, its caption and the bar.
+  if (layout === 'c') {
+    return (
+      <div
+        role="status"
+        aria-label={`${posted} of ${owed} posts done today`}
+        // As wide as its words at least, so money drops to the next line
+        // rather than printing over it when there is no room for both.
+        className="flex flex-auto items-center gap-x-3 whitespace-nowrap sm:flex-1 sm:gap-x-4"
+      >
+        <p className="numeric shrink-0 text-3xl font-bold leading-none">{figure}</p>
+        <p className="kicker shrink-0">
+          Posts done<span className="hidden sm:inline"> today</span>
+        </p>
+        <div className="hidden min-w-24 flex-1 sm:block">{bar}</div>
+      </div>
+    )
+  }
+
   return (
     // A live region, so a screen reader hears the count move as he ticks.
-    <div role="status" aria-label={`${posted} of ${owed} posts done today`} className="flex flex-col gap-3">
-      <p className="kicker">Posts done today</p>
-      <p className="numeric font-bold leading-none" style={{ fontSize: 'clamp(3.25rem, 17vw, 4.5rem)' }}>
-        {figure}
-      </p>
-      {owed > 0 ? <DayBar posted={posted} owed={owed} done={done} /> : null}
+    <div
+      role="status"
+      aria-label={`${posted} of ${owed} posts done today`}
+      className={`flex flex-col gap-3 ${layout === 'a' ? 'wide:min-w-0 wide:flex-1 wide:flex-row wide:items-center wide:gap-12' : ''}`}
+    >
+      <div className="flex shrink-0 flex-col gap-3">
+        <p className="kicker">Posts done today</p>
+        <p className="numeric font-bold leading-none" style={{ fontSize: 'clamp(3.25rem, 17vw, 4.5rem)' }}>
+          {figure}
+        </p>
+      </div>
+      <div className={layout === 'a' ? 'wide:min-w-0 wide:flex-1' : undefined}>{bar}</div>
     </div>
   )
 }
@@ -634,7 +724,16 @@ function DayBar({ posted, owed, done }: { posted: number; owed: number; done: bo
  *  This is the one figure in the app that counts what happened rather than
  *  what the work pays: it is answered from rate snapshots on deliverables
  *  that actually went out, plus his side income for the day. */
-function MadeToday({ cents, compact = false }: { cents: number; compact?: boolean }) {
+function MadeToday({
+  cents,
+  short = false,
+  compact = false,
+}: {
+  cents: number
+  /** One line among others: on a phone only the amount and the sound. */
+  short?: boolean
+  compact?: boolean
+}) {
   const [muted, setMutedState] = useState(() => isMuted())
   // The figure rides a spring toward the new total - the same physics as
   // every other movement in the app, run live because it has to be read at
@@ -664,7 +763,7 @@ function MadeToday({ cents, compact = false }: { cents: number; compact?: boolea
   return (
     <div className="flex items-center justify-between gap-3">
       <p className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
-        <span className="label text-state-later">Made today</span>
+        <span className={`label text-state-later ${short ? 'hidden sm:inline' : ''}`}>Made today</span>
         <span
           key={rises}
           aria-label="Made today"
@@ -672,7 +771,7 @@ function MadeToday({ cents, compact = false }: { cents: number; compact?: boolea
         >
           {formatCents(shown)}
         </span>
-        {shown > 0 ? <span className="numeric meta text-state-later">~{formatCents(toCadCents(shown))} CAD</span> : null}
+        {shown > 0 ? <span className={`numeric meta text-state-later ${short ? 'hidden sm:inline' : ''}`}>~{formatCents(toCadCents(shown))} CAD</span> : null}
       </p>
       <button
         type="button"
@@ -986,19 +1085,7 @@ function NeuralView({
   )
 }
 
-/** One campaign's card: its name, how many of today's posts are done, a
- *  quiet line of what it pays and made, and the grid - one row per account,
- *  one box per deliverable owed today. */
-function CampaignBoard({
-  board,
-  made,
-  busy,
-  owner = false,
-  linedUp = null,
-  onToggle,
-  onCheckAll,
-  onUncheckAll,
-}: {
+interface BoardProps {
   board: PostingBoard
   /** What this campaign's ticks earned today, off the earnings history. */
   made: number
@@ -1011,15 +1098,18 @@ function CampaignBoard({
   onToggle: (account: CampaignAccount, slot: number, post: VideoPost | null) => void
   onCheckAll: () => void
   onUncheckAll: () => void
-}) {
-  const { campaign, rows, slots, quota, doneToday } = board
+}
+
+/** One campaign: its name, how many of today's posts are done, a quiet line
+ *  of what it pays and made, and its boxes - one per account and deliverable
+ *  owed today. The three layouts place the same pieces differently. */
+function CampaignBoard({ layout, across, ...props }: BoardProps & { layout: PostLayout; across: number }) {
+  const { board, made } = props
+  const { campaign, rows, quota, doneToday } = board
   const filled = doneToday >= quota && quota > 0
-  const open = openOwedCells(board).length
-  const ticked = tickedCells(board).length
-  const checkingAll = busy === `all:${campaign.id}`
   const headingId = useId()
-  // Where each platform pays on its own, the rate lives on each account's
-  // row; one figure for the whole campaign would be the wrong one.
+  // Where each platform pays on its own, the rate lives with each account;
+  // one figure for the whole campaign would be the wrong one.
   const perPlatform = paysPerPlatform(
     campaign,
     rows.map((row) => row.account),
@@ -1030,6 +1120,91 @@ function CampaignBoard({
     perPlatform && !isRetainer(campaign) ? ['paid per platform', resultsTerms(campaign)].filter(Boolean).join(' + ') : payTerms(campaign),
     made > 0 ? `${formatCents(made)} made` : null,
   ].filter((part): part is string => part !== null)
+  const rateOf = (row: PostingRow) => (perPlatform && !row.account.bonus_only ? payForAccount(campaign, row.account) : null)
+
+  const name = (
+    <h2 id={headingId} className="display break-words text-2xl text-text">
+      {campaign.name}
+    </h2>
+  )
+  const count = (
+    <p className={`numeric text-lg font-semibold leading-tight ${filled ? 'text-state-posted' : 'text-text'}`}>
+      {doneToday} of {quota} today
+    </p>
+  )
+  // The money, quietly: posts are what this screen is for.
+  const terms = money.length > 0 ? <p className="numeric meta text-state-later">{money.join(' · ')}</p> : null
+
+  if (layout === 'c') {
+    return (
+      <Card role="group" aria-labelledby={headingId} className="flex flex-col gap-3 pb-6 pt-4">
+        {/* One line on a wide screen; on a phone the buttons go under it. */}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-4 gap-y-1">
+            {name}
+            {count}
+            {terms}
+          </div>
+          <div className="order-last w-full empty:hidden sm:order-none sm:w-auto">
+            <BoardActions {...props} />
+          </div>
+          <BoardGoingOut {...props} />
+        </div>
+        {rows.length === 0 ? <NoPlatforms campaign={campaign} /> : <Squares {...props} across={across} rateOf={rateOf} />}
+      </Card>
+    )
+  }
+
+  return (
+    <Card
+      role="group"
+      aria-labelledby={headingId}
+      className={`flex flex-col gap-3 py-5 ${layout === 'a' ? 'wide:grid wide:grid-cols-[22rem_minmax(0,1fr)] wide:items-start wide:gap-x-12 wide:py-6' : ''}`}
+    >
+      <div className="flex flex-col gap-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-1">
+            {name}
+            {count}
+            {terms}
+          </div>
+          <BoardGoingOut {...props} />
+        </div>
+        <BoardActions {...props} />
+      </div>
+      {rows.length === 0 ? <NoPlatforms campaign={campaign} /> : <AccountRows {...props} layout={layout} rateOf={rateOf} />}
+    </Card>
+  )
+}
+
+/** Between the name and Analytics, as he asked: today's videos and when they
+ *  go. Beside the name, never on a box. */
+function BoardGoingOut({ board: { campaign }, linedUp = null, owner = false }: BoardProps) {
+  if (!linedUp && !owner) return null
+  return (
+    <div className="flex shrink-0 items-start gap-3">
+      {linedUp ? (
+        <LinedUpToday
+          videos={linedUp.byCampaign.get(campaign.id) ?? []}
+          complete={linedUp.complete}
+          className="max-w-[8rem] pt-1 sm:max-w-none"
+        />
+      ) : null}
+      {owner ? (
+        <Link to={`/post/${campaign.id}/analytics`} aria-label={`Analytics for ${campaign.name}`} className={`${ICON_BUTTON_EDGED} size-11`}>
+          <ChartIcon className="h-5 w-5" />
+        </Link>
+      ) : null}
+    </div>
+  )
+}
+
+/** Only while there is something for them to do: Check all while more than
+ *  one owed box is open, Uncheck all once more than one is ticked. Neither
+ *  ticks anything on its own - each is his tap. */
+function BoardActions({ board, busy, onCheckAll, onUncheckAll }: BoardProps) {
+  const open = openOwedCells(board).length
+  const ticked = tickedCells(board).length
   // Unchecking a whole day is one tap away from a lot of lost green, so the
   // first tap only asks; a second within a few seconds does it.
   const [armed, setArmed] = useState(false)
@@ -1039,165 +1214,240 @@ function CampaignBoard({
     return () => window.clearTimeout(timer)
   }, [armed])
 
+  if (open <= 1 && ticked <= 1) return null
   return (
-    <Card role="group" aria-labelledby={headingId} className="overflow-hidden">
-      <div className="flex flex-col gap-3 px-4 pb-4 pt-4 sm:px-5 sm:pt-5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-1">
-            <h2 id={headingId} className="display break-words text-2xl text-text">
-              {campaign.name}
-            </h2>
-            <p className={`numeric text-lg font-semibold leading-tight ${filled ? 'text-state-posted' : 'text-text'}`}>
-              {doneToday} of {quota} today
-            </p>
-            {/* The money, quietly: posts are what this card is for. */}
-            {money.length > 0 ? <p className="numeric meta text-state-later">{money.join(' · ')}</p> : null}
-          </div>
-          {linedUp || owner ? (
-            <div className="flex shrink-0 items-start gap-3">
-              {/* Between the name and Analytics, as he asked: today's videos
-                  and when they go. Beside the name, never on a box. */}
-              {linedUp ? (
-                <LinedUpToday
-                  videos={linedUp.byCampaign.get(campaign.id) ?? []}
-                  complete={linedUp.complete}
-                  className="max-w-[8rem] pt-1 sm:max-w-none"
-                />
-              ) : null}
-              {owner ? (
-                <Link
-                  to={`/post/${campaign.id}/analytics`}
-                  aria-label={`Analytics for ${campaign.name}`}
-                  className={`${ICON_BUTTON_EDGED} size-11`}
-                >
-                  <ChartIcon className="h-5 w-5" />
-                </Link>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
+    <div className="flex flex-wrap gap-2">
+      {open > 1 ? (
+        <button type="button" onClick={onCheckAll} disabled={busy !== null} className={buttonClass('quiet')}>
+          {busy === `all:${board.campaign.id}` ? 'Working…' : `Check all ${open}`}
+        </button>
+      ) : null}
+      {ticked > 1 ? (
+        <button
+          type="button"
+          onClick={() => {
+            if (!armed) {
+              setArmed(true)
+              return
+            }
+            setArmed(false)
+            onUncheckAll()
+          }}
+          disabled={busy !== null}
+          // Amber while it waits for the second tap: past the point of
+          // a casual tap, asking to be sure.
+          className={buttonClass(armed ? 'waiting' : 'ghost')}
+        >
+          {armed ? `Tap again to uncheck ${ticked}` : `Uncheck all ${ticked}`}
+        </button>
+      ) : null}
+    </div>
+  )
+}
 
-        {/* Only while there is something for them to do: Check all while
-            more than one owed box is open, Uncheck all once more than one is
-            ticked. Neither ticks anything on its own - each is his tap. */}
-        {open > 1 || ticked > 1 ? (
-          <div className="flex flex-wrap gap-2">
-            {open > 1 ? (
-              <button type="button" onClick={onCheckAll} disabled={busy !== null} className={buttonClass('quiet')}>
-                {checkingAll ? 'Working…' : `Check all ${open}`}
-              </button>
-            ) : null}
-            {ticked > 1 ? (
+function NoPlatforms({ campaign }: { campaign: Campaign }) {
+  return (
+    <p className="text-base text-state-blocked">
+      No platforms saved.{' '}
+      <Link to={`/campaigns/${campaign.id}`} className="font-semibold underline underline-offset-4">
+        Add one on the campaign
+      </Link>
+      .
+    </p>
+  )
+}
+
+/** How a box looks, open or ticked, in every layout. */
+function tickTone(done: boolean, extra: boolean): string {
+  return done
+    ? // Solid green, because green here is the whole point of the screen: the
+      // day's work, proved, readable at arm's length.
+      'border-state-posted bg-state-posted text-ink shadow-[0_0_18px_-6px_var(--color-state-posted)]'
+    : extra
+      ? 'border-dashed border-edge-lit bg-ink/60 text-state-later hover:border-state-later'
+      : 'border-state-later/50 bg-ink/60 text-state-later hover:border-state-later'
+}
+
+/** Dashed, like a box beyond the quota: a bonus-only account is never owed,
+ *  so none of its boxes is either. */
+const isExtra = (board: PostingBoard, cell: PostingCell) => cell.slot >= board.quota || cell.account.bonus_only
+
+/** The tick itself, or a dot while it saves. Keyed on the post, so it pops and
+ *  draws itself on once, when it lands - not on every re-render. */
+function TickMark({ cell, saving, className }: { cell: PostingCell; saving: boolean; className: string }) {
+  if (saving) return <span aria-hidden className={`size-1.5 rounded-full ${cell.post ? 'bg-ink' : 'bg-state-later'}`} />
+  if (!cell.post) return null
+  return (
+    <span key={cell.post.id} className="pop-in draw-check flex">
+      <CheckIcon className={className} strokeWidth={2.5} />
+    </span>
+  )
+}
+
+/** One line per account with its boxes beside it. Wide, the stacked sections
+ *  (a) turn the accounts into columns, so a campaign's boxes run in one row
+ *  across the page; the split view (b) keeps the lines, its boxes starting in
+ *  one column right after the names. */
+function AccountRows({
+  board,
+  busy,
+  layout,
+  rateOf,
+  onToggle,
+}: BoardProps & { layout: 'a' | 'b'; rateOf: (row: PostingRow) => number | null }) {
+  const { campaign, rows, slots } = board
+  const columns = layout === 'a'
+  return (
+    <ul
+      className={`flex flex-col divide-y divide-rule border-t border-rule ${
+        columns
+          ? 'wide:grid wide:grid-cols-[repeat(auto-fill,minmax(min(100%,var(--account)),1fr))] wide:gap-x-8 wide:gap-y-6 wide:divide-y-0 wide:border-t-0'
+          : ''
+      }`}
+      // Room for the account's boxes and its + in one row. Off what is owed,
+      // so ticking an extra never moves a column.
+      style={{ '--account': `${Math.max(14, (board.quota + 1) * 3.5)}rem` } as CSSProperties}
+    >
+      {rows.map((row) => {
+        const rate = rateOf(row)
+        return (
+          // Wraps: when the boxes would squeeze the name - four owed a day
+          // is five boxes, and "@michael.financier" came out as
+          // "@micha / el.finan / cier" - they drop to their own line,
+          // right-aligned under it, and the account reads whole.
+          <li
+            key={row.account.id}
+            className={`flex flex-wrap items-center gap-x-3 gap-y-2.5 py-3 ${
+              columns ? 'wide:flex-col wide:flex-nowrap wide:items-start wide:gap-y-3 wide:py-0' : 'wide:flex-nowrap'
+            }`}
+          >
+            <span
+              className={`flex min-w-0 flex-1 basis-[10.5rem] items-center gap-3 ${
+                columns ? 'wide:w-full wide:flex-none wide:basis-auto' : 'wide:w-72 wide:flex-none wide:basis-auto'
+              }`}
+            >
+              <PlatformGlyph platform={row.account.platform} className="h-5 w-5 shrink-0 text-text-dim" />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-base font-semibold text-text">{row.account.platform}</span>
+                <span className="meta text-state-later [overflow-wrap:anywhere]">
+                  {row.account.handle ?? 'no handle saved'}
+                  {row.account.bonus_only ? ' · bonus only, not owed' : ''}
+                  {rate === null ? '' : ` · ${formatCents(rate)} a post`}
+                </span>
+              </span>
+            </span>
+
+            <div className="ml-auto flex flex-wrap justify-end gap-2 wide:ml-0 wide:justify-start">
+              {row.cells.map((cell) => {
+                const saving = busy === `${row.account.id}:${cell.slot}`
+                return (
+                  <button
+                    key={cell.slot}
+                    type="button"
+                    disabled={saving || busy === `all:${campaign.id}`}
+                    aria-pressed={cell.post !== null}
+                    aria-label={`${row.account.platform} post ${cell.slot + 1} of ${slots}`}
+                    onClick={() => onToggle(row.account, cell.slot, cell.post)}
+                    className={[
+                      'press relative flex size-12 items-center justify-center rounded-xl border',
+                      'transition-[background-color,border-color,box-shadow] duration-200 disabled:opacity-60',
+                      tickTone(cell.post !== null, isExtra(board, cell)),
+                    ].join(' ')}
+                  >
+                    <TickMark cell={cell} saving={saving} className="h-7 w-7" />
+                  </button>
+                )
+              })}
+
+              {/* One more than owed, always available: he posts extra, and
+                  the app has no business telling him he did not. */}
               <button
                 type="button"
-                onClick={() => {
-                  if (!armed) {
-                    setArmed(true)
-                    return
-                  }
-                  setArmed(false)
-                  onUncheckAll()
-                }}
                 disabled={busy !== null}
-                // Amber while it waits for the second tap: past the point of
-                // a casual tap, asking to be sure.
-                className={buttonClass(armed ? 'waiting' : 'ghost')}
+                aria-label={`${row.account.platform} extra post`}
+                onClick={() => onToggle(row.account, slots, null)}
+                className="press flex size-12 items-center justify-center rounded-xl border border-dashed border-edge text-state-later transition-colors duration-200 hover:border-edge-lit hover:text-text-dim disabled:opacity-50"
               >
-                {armed ? `Tap again to uncheck ${ticked}` : `Uncheck all ${ticked}`}
+                <PlusIcon className="h-5 w-5" />
               </button>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
+            </div>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
 
-      {rows.length === 0 ? (
-        <p className="border-t border-rule px-4 py-4 text-base text-state-blocked sm:px-5">
-          No platforms saved.{' '}
-          <Link to={`/campaigns/${campaign.id}`} className="font-semibold underline underline-offset-4">
-            Add one on the campaign
-          </Link>
-          .
-        </p>
-      ) : (
-        <ul className="flex flex-col divide-y divide-rule border-t border-rule">
-          {rows.map((row) => {
-            const accountRate = perPlatform && !row.account.bonus_only ? payForAccount(campaign, row.account) : null
-            return (
-              // Wraps: when the boxes would squeeze the name - four owed a day
-              // is five boxes, and "@michael.financier" came out as
-              // "@micha / el.finan / cier" - they drop to their own line,
-              // right-aligned under it, and the account reads whole.
-              <li key={row.account.id} className="flex flex-wrap items-center gap-x-3 gap-y-2.5 px-4 py-3 sm:px-5">
-                <span className="flex min-w-0 flex-1 basis-[10.5rem] items-center gap-3">
-                  <PlatformGlyph platform={row.account.platform} className="h-5 w-5 shrink-0 text-text-dim" />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-base font-semibold text-text">{row.account.platform}</span>
-                    <span className="meta text-state-later [overflow-wrap:anywhere]">
-                      {row.account.handle ?? 'no handle saved'}
-                      {row.account.bonus_only ? ' · bonus only, not owed' : ''}
-                      {accountRate === null ? '' : ` · ${formatCents(accountRate)} a post`}
-                    </span>
-                  </span>
+/** The grid of boxes (c): every box a square as big as the width allows, with
+ *  its platform and handle written in it. Video by video - the first video on
+ *  each account, then the second - and one + per account last, so ticking a +
+ *  turns that very square green and no other square moves. */
+function Squares({
+  board,
+  busy,
+  across,
+  rateOf,
+  onToggle,
+}: BoardProps & { across: number; rateOf: (row: PostingRow) => number | null }) {
+  const { campaign, rows, slots } = board
+  const square = 'press flex aspect-square min-w-0 flex-col justify-between border p-2 text-left sm:p-3'
+  return (
+    <ul
+      className="grid grid-cols-4 gap-1.5 sm:grid-cols-6 sm:gap-2 wide:grid-cols-[repeat(var(--across),minmax(0,1fr))]"
+      style={{ '--across': across } as CSSProperties}
+    >
+      {Array.from({ length: slots }, (_, slot) =>
+        rows.map((row) => {
+          const cell = row.cells[slot]
+          const done = cell.post !== null
+          const saving = busy === `${row.account.id}:${slot}`
+          const rate = rateOf(row)
+          const handle = row.account.handle ?? 'no handle saved'
+          const note = row.account.bonus_only ? 'bonus only' : rate === null ? null : formatCents(rate)
+          return (
+            <li key={`${row.account.id}:${slot}`} className="min-w-0">
+              <button
+                type="button"
+                disabled={saving || busy === `all:${campaign.id}`}
+                aria-pressed={done}
+                aria-label={`${row.account.platform} post ${slot + 1} of ${slots}`}
+                title={`${row.account.platform} · ${handle}`}
+                onClick={() => onToggle(row.account, slot, cell.post)}
+                className={`${square} w-full transition-[background-color,border-color,box-shadow] duration-200 disabled:opacity-60 ${tickTone(done, isExtra(board, cell))}`}
+              >
+                <span className="flex items-start justify-between gap-1">
+                  <PlatformGlyph platform={row.account.platform} className={`h-5 w-5 shrink-0 sm:h-6 sm:w-6 ${done ? '' : 'text-text-dim'}`} />
+                  {done || saving ? (
+                    <TickMark cell={cell} saving={saving} className="h-7 w-7 sm:h-9 sm:w-9" />
+                  ) : slots > 1 ? (
+                    <span className="numeric text-base font-semibold leading-none">{slot + 1}</span>
+                  ) : null}
                 </span>
-
-                <div className="ml-auto flex flex-wrap justify-end gap-2">
-                  {row.cells.map((cell) => {
-                    const key = `${row.account.id}:${cell.slot}`
-                    const done = cell.post !== null
-                    // Dashed, like a box beyond the quota: a bonus-only account
-                    // is never owed, so none of its boxes is either.
-                    const extra = cell.slot >= quota || row.account.bonus_only
-                    return (
-                      <button
-                        key={cell.slot}
-                        type="button"
-                        disabled={busy === key || checkingAll}
-                        aria-pressed={done}
-                        aria-label={`${row.account.platform} post ${cell.slot + 1} of ${slots}`}
-                        onClick={() => onToggle(row.account, cell.slot, cell.post)}
-                        className={[
-                          'press relative flex size-12 items-center justify-center rounded-xl border',
-                          'transition-[background-color,border-color,box-shadow] duration-200 disabled:opacity-60',
-                          done
-                            ? // Solid green, because green here is the whole
-                              // point of the screen: the day's work, proved,
-                              // readable at arm's length.
-                              'border-state-posted bg-state-posted text-ink shadow-[0_0_18px_-6px_var(--color-state-posted)]'
-                            : extra
-                              ? 'border-dashed border-edge-lit bg-ink/60 text-state-later hover:border-state-later'
-                              : 'border-state-later/50 bg-ink/60 text-state-later hover:border-state-later',
-                        ].join(' ')}
-                      >
-                        {busy === key ? (
-                          <span aria-hidden className={`size-1.5 rounded-full ${done ? 'bg-ink' : 'bg-state-later'}`} />
-                        ) : done ? (
-                          // Keyed on the post, so the tick pops and draws itself
-                          // on once, when it lands - not on every re-render.
-                          <span key={cell.post?.id} className="pop-in draw-check flex">
-                            <CheckIcon className="h-7 w-7" strokeWidth={2.5} />
-                          </span>
-                        ) : null}
-                      </button>
-                    )
-                  })}
-
-                  {/* One more than owed, always available: he posts extra, and
-                      the app has no business telling him he did not. */}
-                  <button
-                    type="button"
-                    disabled={busy !== null}
-                    aria-label={`${row.account.platform} extra post`}
-                    onClick={() => onToggle(row.account, slots, null)}
-                    className="press flex size-12 items-center justify-center rounded-xl border border-dashed border-edge text-state-later transition-colors duration-200 hover:border-edge-lit hover:text-text-dim disabled:opacity-50"
-                  >
-                    <PlusIcon className="h-5 w-5" />
-                  </button>
-                </div>
-              </li>
-            )
-          })}
-        </ul>
+                <span className={`flex min-w-0 flex-col text-[0.8125rem] leading-tight ${done ? '' : 'text-text-dim'}`}>
+                  {note ? <span className="numeric truncate font-semibold">{note}</span> : null}
+                  <span className="truncate">{handle}</span>
+                </span>
+              </button>
+            </li>
+          )
+        }),
       )}
-    </Card>
+      {/* One more than owed, always available. */}
+      {rows.map((row) => (
+        <li key={`${row.account.id}:${slots}`} className="min-w-0">
+          <button
+            type="button"
+            disabled={busy !== null}
+            aria-label={`${row.account.platform} extra post`}
+            title={`One more on ${row.account.platform}`}
+            onClick={() => onToggle(row.account, slots, null)}
+            className={`${square} w-full border-dashed border-edge text-state-later transition-colors duration-200 hover:border-edge-lit hover:text-text-dim disabled:opacity-50`}
+          >
+            <PlatformGlyph platform={row.account.platform} className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" />
+            <PlusIcon className="h-5 w-5 self-end sm:h-6 sm:w-6" />
+          </button>
+        </li>
+      ))}
+    </ul>
   )
 }

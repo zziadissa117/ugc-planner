@@ -1,12 +1,12 @@
 // The UGC Roadmap look, as pieces for student-facing screens (the welcome and
 // the onboarding quiz). It is his sales-call deck - docs/UGC_ROADMAP_STYLE.md
 // in the cutter repo - carried onto the web: the deck's near-black with the
-// blue glow, its cover logo, spaced blue labels over bold cream titles, dark
-// cards with a numbered spot, the blue highlight card, and the "stops" tracker.
+// blue glow, its cover logo, spaced blue labels over bold cream titles, flat
+// sections with a numbered spot, and the "stops" tracker. The deck's cards are
+// drawn flat here, like every other screen - "no more cards".
 //
 // Brought up to date on the way, because a literal copy read as old on a
-// screen: the system font (SF Pro on his phone) instead of Arial, softly
-// rounded cards with a hairline highlight, the highlight card glowing, pill
+// screen: the system font (SF Pro on his phone) instead of Arial, pill
 // buttons with an arrow that moves, and a faint dot grid fading out from the
 // glow. Its own palette on purpose - these are brand pages, not the planner's
 // instrument screens.
@@ -156,17 +156,12 @@ export function Blue({ children }: { children: ReactNode }) {
   )
 }
 
+/** A flat section: a hairline above it, blue on the one that matters most. */
 export function cardStyle(high = false): CSSProperties {
-  return high
-    ? { background: HIGHLIGHT, border: '1px solid rgba(255,255,255,0.22)', boxShadow: `${GLOW}, inset 0 1px 0 rgba(255,255,255,0.25)` }
-    : {
-        background: `linear-gradient(180deg, rgba(255,255,255,0.035) 0%, rgba(255,255,255,0.01) 100%), ${R.card}`,
-        border: `1px solid ${R.edge}`,
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.04)',
-      }
+  return { borderTop: `1px solid ${high ? R.blue : R.edge}` }
 }
 
-/** A numbered spot on a card, as in the deck. */
+/** A numbered spot, as in the deck - solid blue on the one that matters most. */
 export function Spot({ children, high = false }: { children: ReactNode; high?: boolean }) {
   return (
     <span
@@ -174,7 +169,7 @@ export function Spot({ children, high = false }: { children: ReactNode; high?: b
       className="flex size-10 shrink-0 items-center justify-center rounded-full text-[15px] font-bold"
       style={
         high
-          ? { background: 'rgba(255,255,255,0.18)', color: '#fff', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.3)' }
+          ? { background: HIGHLIGHT, color: '#fff' }
           : { background: 'rgba(134,168,255,0.10)', color: R.blue, boxShadow: 'inset 0 0 0 1px rgba(134,168,255,0.28)' }
       }
     >
@@ -183,7 +178,7 @@ export function Spot({ children, high = false }: { children: ReactNode; high?: b
   )
 }
 
-/** The deck's card: spot, spaced label, bold title, a line of text. */
+/** The deck's card, flat: spot, spaced label, bold title, a line of text. */
 export function InfoCard({
   spot,
   label,
@@ -200,15 +195,15 @@ export function InfoCard({
   index?: number
 }) {
   return (
-    <div className="settle-in flex flex-col gap-3 rounded-2xl p-6" style={{ ...cardStyle(high), '--i': index } as CSSProperties}>
+    <div className="settle-in flex flex-col gap-3 pb-2 pt-6" style={{ ...cardStyle(high), '--i': index } as CSSProperties}>
       <Spot high={high}>{spot}</Spot>
-      <Kicker color={high ? 'rgba(255,255,255,0.85)' : R.blue} style={{ marginTop: 6 }}>
+      <Kicker style={{ marginTop: 6 }}>
         {label}
       </Kicker>
-      <h2 className="text-[19px] font-bold leading-snug tracking-[-0.01em]" style={{ color: high ? '#fff' : R.title }}>
+      <h2 className="text-[19px] font-bold leading-snug tracking-[-0.01em]" style={{ color: R.title }}>
         {title}
       </h2>
-      <p className="text-[14.5px] leading-relaxed" style={{ color: high ? 'rgba(255,255,255,0.92)' : R.body }}>
+      <p className="text-[14.5px] leading-relaxed" style={{ color: R.body }}>
         {children}
       </p>
     </div>
@@ -256,7 +251,8 @@ export function StepNav({ onBack, next }: { onBack?: () => void; next: ReactNode
   )
 }
 
-/** A choice he picks one of: a card that lights up blue when chosen. */
+/** A choice he picks one of: a flat row whose hairline and spot light up
+ *  blue when chosen. */
 export function ChoiceCard({
   selected,
   onSelect,
@@ -279,19 +275,10 @@ export function ChoiceCard({
       aria-checked={selected}
       aria-label={badge ? `${title} · ${badge.toLowerCase()}` : title}
       onClick={onSelect}
-      className={`settle-in flex w-full items-center gap-4 rounded-2xl px-5 py-4 text-left transition-[transform,border-color,background-color,box-shadow] duration-200 hover:-translate-y-0.5 ${focusRing}`}
+      className={`settle-in flex w-full items-center gap-4 py-4 text-left transition-[filter] duration-200 hover:brightness-125 ${focusRing}`}
       style={
         {
-          ...cardStyle(false),
-          ...(selected
-            ? {
-                background: 'linear-gradient(135deg, rgba(101,133,245,0.20) 0%, rgba(29,64,194,0.14) 100%), #12151D',
-                // The whole border, not its colour: React clears a border-color
-                // it takes away, which left a white edge on the card he left.
-                border: `1px solid ${R.blue}`,
-                boxShadow: '0 0 0 3px rgba(101,133,245,0.16), inset 0 1px 0 rgba(255,255,255,0.06)',
-              }
-            : {}),
+          ...cardStyle(selected),
           '--i': index,
         } as CSSProperties
       }

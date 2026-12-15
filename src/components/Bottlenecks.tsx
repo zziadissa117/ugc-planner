@@ -13,7 +13,7 @@ import { useData } from '../data/useData'
 import { useLoaded } from '../data/useLoaded'
 import { CheckIcon } from './icons'
 import { INPUT_CLASS } from './styles'
-import { Button, Card, SectionLabel } from './ui'
+import { Button, SectionLabel } from './ui'
 
 export function Bottlenecks() {
   const data = useData()
@@ -44,7 +44,7 @@ export function Bottlenecks() {
   return (
     <section className="flex flex-col gap-3" aria-label="Bottlenecks">
       <SectionLabel trailing={open.length > 0 ? `${open.length} to fix` : undefined}>Bottlenecks</SectionLabel>
-      <Card className="px-4 py-1.5">
+      <div>
         {open.length > 0 ? (
           <ul aria-label="To fix" className="flex flex-col divide-y divide-rule">
             {open.map((row) => (
@@ -111,7 +111,7 @@ export function Bottlenecks() {
             ) : null}
           </div>
         ) : null}
-      </Card>
+      </div>
     </section>
   )
 }

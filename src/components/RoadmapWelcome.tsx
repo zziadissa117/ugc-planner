@@ -39,7 +39,7 @@ export function RoadmapWelcome({
           lead="First, your recording week. Here's how it works."
         />
 
-        <div className="grid w-full grid-cols-1 gap-4 text-left md:grid-cols-3">
+        <div className="grid w-full grid-cols-1 gap-x-8 gap-y-6 text-left md:grid-cols-3">
           <InfoCard index={1} spot="1" label="Record" title="Three days a week. Not every day.">
             Recording every day leads to burnout, and to posting everything at 11 pm because the day got away from you.
             Instead you record in batches, on three set days, at a time you reserve for it. Be strict with that time.
@@ -54,7 +54,7 @@ export function RoadmapWelcome({
           </InfoCard>
         </div>
 
-        <div className="settle-in flex w-full items-center gap-4 rounded-2xl px-5 py-4 text-left" style={{ ...cardStyle(false), '--i': 4 } as CSSProperties}>
+        <div className="settle-in flex w-full items-center gap-4 pt-5 text-left" style={{ ...cardStyle(false), '--i': 4 } as CSSProperties}>
           <span
             aria-hidden
             className="flex size-9 shrink-0 items-center justify-center rounded-full"

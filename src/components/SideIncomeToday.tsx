@@ -1,7 +1,7 @@
 // His income outside UGC on the day - a detailing client, media maxing work -
 // typed in as it happens, in USD or CAD, and added into "Made today". Shown
 // to the owner only (useIsOwner); a student never sees it. It sits under
-// "Made today" on the Post screen's score card, in the same quiet voice:
+// "Made today" on the Post screen's score, in the same quiet voice:
 // posts are the headline, money is the line under them.
 
 import { useState } from 'react'

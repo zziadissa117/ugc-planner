@@ -15,7 +15,7 @@ import { useEffect, useId, useImperativeHandle, useRef, useState, type KeyboardE
 import { dayLabel, instant, localDay } from '../data/ideate'
 import { CloseIcon } from './icons'
 import { INPUT_CLASS } from './styles'
-import { Button, Card, SectionLabel } from './ui'
+import { Button, SectionLabel } from './ui'
 
 /** A note as either section shows it. */
 export interface ShownNote {
@@ -190,7 +190,7 @@ export function NotesSection({
         <span id={titleId}>{title}</span>
       </SectionLabel>
 
-      <Card className="flex flex-col px-5">
+      <div className="flex flex-col">
         {editable ? (
           <div className={`flex flex-col gap-3 py-4 ${shown.length > 0 ? 'border-b border-rule' : ''}`}>
             {aboutAs === 'link' && about && !editing ? (
@@ -293,7 +293,7 @@ export function NotesSection({
             {all ? 'Show fewer' : `Show all ${sorted.length}`}
           </button>
         ) : null}
-      </Card>
+      </div>
     </section>
   )
 }

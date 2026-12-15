@@ -192,7 +192,7 @@ function TimerStrip() {
         const left = secondsLeft(timer, now)
         const name = TIMER_NAME[timer.kind]
         return (
-          <div key={timer.kind} className="relative mx-auto flex w-full max-w-3xl items-center gap-3 py-2">
+          <div key={timer.kind} className="relative flex w-full items-center gap-3 py-2">
             <button
               type="button"
               onClick={() => void navigate('/')}

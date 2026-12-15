@@ -37,8 +37,8 @@ import type { PostizPostsAnswer } from '../sync/postizPosts'
 import { loadPostizPosts } from '../sync/postizPosts'
 import { dayBounds, weekBounds } from '../todaySchedule'
 import { PlatformGlyph } from './icons'
-import type { Tone } from './styles'
-import { Card, SectionLabel, StateDot } from './ui'
+import { TILE_CLASS, TILE_ON_CLASS, type Tone } from './styles'
+import { SectionLabel, StateDot } from './ui'
 import { useConnection } from './useConnection'
 
 const STATUS_WORD: Record<VideoStatus, string> = {
@@ -151,13 +151,13 @@ export function GoingOut({ now, load = loadPostizPosts }: { now: Date; load?: ty
           // Dense, so an open campaign's videos - a full-width item right
           // after its tile - drop under that tile's row while the rest of the
           // row stays where it was.
-          <ul className="grid grid-flow-row-dense grid-cols-2 gap-2 sm:grid-cols-3">
+          <ul className="grid grid-flow-row-dense grid-cols-2 gap-x-4 gap-y-3 pt-1 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
             {rows.map((row) => (
               <CampaignTile key={row.key} row={row} span={span} open={open === row.key} onToggle={() => toggle(row.key)} />
             ))}
           </ul>
         )}
-        {note ? <p className="meta mt-3 border-t border-rule px-2 pt-3 pb-1 text-text-dim">{note}</p> : null}
+        {note ? <p className="meta mt-3 border-t border-rule pt-3 pb-1 text-text-dim">{note}</p> : null}
       </>
     )
   }
@@ -185,13 +185,13 @@ export function GoingOut({ now, load = loadPostizPosts }: { now: Date; load?: ty
         Going out
       </SectionLabel>
 
-      <Card className="p-3">{body}</Card>
+      {body}
     </section>
   )
 }
 
 function Quiet({ children }: { children: ReactNode }) {
-  return <p className="px-2 py-1 text-base text-text-dim">{children}</p>
+  return <p className="py-1 text-base text-text-dim">{children}</p>
 }
 
 /** One campaign as a small tile: its name, "X of Y" (or "N today" with no
@@ -214,8 +214,8 @@ function CampaignTile({ row, span, open, onToggle }: { row: GoingOutRow; span: G
           aria-controls={panel}
           onClick={onToggle}
           title={row.name}
-          className={`press flex h-full min-h-tap w-full flex-col gap-2 rounded-xl px-3 py-2.5 text-left transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
-            open ? 'bg-brand/10 ring-1 ring-brand/50' : 'bg-white/[0.03] hover:bg-white/[0.06]'
+          className={`press flex h-full min-h-tap w-full flex-col justify-center gap-2 py-1.5 text-left transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+            open ? TILE_ON_CLASS : `${TILE_CLASS} hover:border-brand`
           }`}
         >
           {/* The name has the tile's whole width - beside the number it was
@@ -248,9 +248,9 @@ function CampaignTile({ row, span, open, onToggle }: { row: GoingOutRow; span: G
       {open ? (
         <li id={panel} className="settle-in col-span-full">
           {row.videos.length === 0 ? (
-            <p className="meta rounded-xl bg-white/[0.02] px-3 py-3 text-text-dim">Nothing lined up yet.</p>
+            <p className={`${TILE_ON_CLASS} meta py-2 text-text-dim`}>Nothing lined up yet.</p>
           ) : (
-            <ul aria-label={`${row.name} videos`} className="flex flex-col divide-y divide-rule rounded-xl bg-white/[0.02] px-3">
+            <ul aria-label={`${row.name} videos`} className={`${TILE_ON_CLASS} flex flex-col divide-y divide-rule`}>
               {row.videos.map((video) => (
                 <VideoRow key={video.id} video={video} span={span} />
               ))}

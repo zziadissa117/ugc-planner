@@ -5,8 +5,8 @@
 
    He asked for the planner to be "the same exact UI as it was with the
    quiz": his sales-call deck's near-black with a blue glow, cream titles,
-   grey body, spaced blue capitals over bold titles, softly rounded dark
-   cards, blue pill buttons. The kit is src/components/roadmap.tsx; these
+   grey body, spaced blue capitals over bold titles, flat full-width
+   sections, blue pill buttons. The kit is src/components/roadmap.tsx; these
    tokens carry it into every screen built from ui.tsx and styles.ts.
 
    Two kinds of colour, never mixed:
@@ -61,6 +61,10 @@
   /* Nothing interactive is smaller than this. He taps in a hurry, one-handed,
      often with the phone propped against something. */
   --spacing-tap: 3.5rem;
+
+  /* 1100px: where the Post screen has room to put a campaign's name beside
+     its boxes, or the day's count beside the list. */
+  --breakpoint-wide: 68.75rem;
 }
 
 /* Anything that can be tapped shows the hand. Tailwind's base resets buttons

@@ -121,7 +121,7 @@ export function App() {
         {sessionLost && auth ? <SignedOut email={auth.email} onSignIn={auth.signOut} /> : null}
         {failed ? (
           <div role="alert" className="border-b border-state-blocked/60 px-4 py-3">
-            <div className="mx-auto flex max-w-4xl items-start gap-4">
+            <div className="flex w-full items-start gap-4">
               <p className="min-w-0 flex-1 text-base text-state-blocked">That didn't save: {failed}</p>
               <Button variant="ghost" size="small" onClick={() => setFailed(null)}>
                 OK
@@ -130,7 +130,7 @@ export function App() {
           </div>
         ) : null}
         {section === 'start' ? null : (
-          <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 pt-5">
+          <header className="flex w-full items-center justify-between px-4 pt-5">
             <img src="/roadmap/logo-cover.png" alt="UGC Roadmap" className="h-8 w-auto" />
           </header>
         )}
@@ -147,7 +147,7 @@ export function App() {
             className="sticky bottom-0 z-30 border-t border-edge/70 bg-ink/80 backdrop-blur-xl"
             style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
           >
-            <ul className="mx-auto flex max-w-screen-md">
+            <ul className="flex w-full">
               {TABS.map(({ to, label, end, Icon }) => (
                 <li key={to} className="min-w-0 flex-1">
                   <NavLink
@@ -196,7 +196,7 @@ export function SignedOut({ email, onSignIn }: { email: string | null; onSignIn:
   const navigate = useNavigate()
   return (
     <div role="alert" className="border-b border-state-blocked/60 px-4 py-3">
-      <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-x-4 gap-y-2">
+      <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2">
         <p className="min-w-0 flex-1 text-base text-state-blocked">
           Signed out{email ? ` (${email})` : ''} - nothing is syncing and the cutter can't tick posts. Your work on
           this computer is kept.

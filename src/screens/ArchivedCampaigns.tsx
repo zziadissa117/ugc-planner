@@ -27,14 +27,14 @@ export function ArchivedCampaigns() {
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(params.get('free') ? [params.get('free')!] : []))
 
   return (
-    <section className="mx-auto flex max-w-3xl flex-col gap-6">
+    <section className="flex w-full flex-col gap-6">
       <ScreenHeader kicker="Campaigns" title="Archived" />
       {archived === null ? null : archived.length === 0 ? (
         <p className="text-base text-text-dim">Nothing archived.</p>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="flex flex-col">
           {archived.map((campaign) => (
-            <li key={campaign.id} className={`${CARD_CLASS} flex flex-col gap-3 p-4`}>
+            <li key={campaign.id} className={`${CARD_CLASS} flex flex-col gap-3 py-5`}>
               <span className="display block break-words text-2xl text-text">{campaign.name}</span>
               <span className="meta text-state-later">
                 Archived {campaign.archived_at ? new Date(campaign.archived_at).toLocaleDateString() : ''}
@@ -58,7 +58,7 @@ export function ArchivedCampaigns() {
                   <p className="text-base text-text">
                     Delete {campaign.name} for good? It can no longer be restored.
                   </p>
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 sm:max-w-md">
                     <Button onClick={() => setSure(null)} className="flex-1">
                       Keep it archived
                     </Button>
@@ -79,7 +79,7 @@ export function ArchivedCampaigns() {
                   </div>
                 </div>
               ) : (
-                <div className="flex gap-2">
+                <div className="flex gap-2 sm:max-w-md">
                   <Button
                     className="flex-1"
                     onClick={() => {

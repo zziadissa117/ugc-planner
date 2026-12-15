@@ -25,7 +25,7 @@ export function Hooks() {
   if (campaigns === null) return null
 
   return (
-    <section className="mx-auto flex max-w-3xl flex-col gap-7">
+    <section className="flex w-full flex-col gap-7">
       <ScreenHeader kicker="Hooks" title="Hook generation" />
       {campaign === null ? (
         <div className="flex flex-col items-start gap-4">

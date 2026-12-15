@@ -26,7 +26,7 @@ import {
   saveGeneratedHooks,
 } from '../hooks/generateHooks'
 import { CloseIcon, SparkIcon } from './icons'
-import { CARD_CLASS, INPUT_CLASS } from './styles'
+import { INPUT_CLASS } from './styles'
 import { Button, SectionLabel } from './ui'
 
 export function CampaignIdeas({
@@ -175,7 +175,7 @@ export function CampaignIdeas({
         {loadedHooks === null ? null : hooks.length === 0 ? (
           <p className="text-base text-text-dim">No hooks yet.</p>
         ) : (
-          <ul aria-label="Hooks" className={`${CARD_CLASS} flex flex-col divide-y divide-rule px-4`}>
+          <ul aria-label="Hooks" className="flex flex-col divide-y divide-rule">
             {hooks.map((hook) => (
               <li key={hook.id} className="flex items-start gap-3 py-3">
                 <span className="min-w-0 flex-1">
@@ -205,7 +205,7 @@ export function CampaignIdeas({
 
         {hookGenerationAvailable() ? (
           <div className="flex flex-col gap-2">
-            <Button onClick={() => void generate()} disabled={generating} className="w-full">
+            <Button onClick={() => void generate()} disabled={generating} className="w-full sm:max-w-md">
               <SparkIcon className="h-5 w-5" />
               {generating ? 'Writing hooks...' : 'Write me some hooks'}
             </Button>

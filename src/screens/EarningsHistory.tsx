@@ -63,7 +63,7 @@ export function EarningsHistory() {
   ).length
 
   return (
-    <section className="mx-auto flex max-w-3xl flex-col gap-7">
+    <section className="flex w-full flex-col gap-7">
       <ScreenHeader
         kicker="Money"
         title="Earnings"

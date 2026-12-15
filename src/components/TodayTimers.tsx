@@ -23,7 +23,7 @@ import { dayBounds, monthBounds, weekBounds } from '../todaySchedule'
 import { formatClock, isFinished, secondsLeft, type CountdownRecord } from '../warmupTimer'
 import { useTimers } from '../warmupTimers'
 import { PlusIcon } from './icons'
-import { Button, Card, SectionLabel } from './ui'
+import { Button, SectionLabel } from './ui'
 
 /** What the countdown reads, and in which state colour: grey before it
  *  starts, white while it runs, green once the time is up. */
@@ -120,8 +120,10 @@ export function TrybeTimer({ minutes, now, lit }: { minutes: number; now: Date; 
   const doThisNow = lit || clock.running
 
   return (
-    <Card className={`flex flex-col gap-5 p-5 sm:p-6 ${doThisNow ? '!border-state-now/45' : ''}`} aria-label="Trybe videos" role="region">
-      <SectionLabel trailing={`${hours(clock.total / 60)} timer`}>Trybe videos</SectionLabel>
+    <section className="flex flex-col gap-5" aria-label="Trybe videos">
+      <SectionLabel tone={doThisNow ? 'now' : undefined} trailing={`${hours(clock.total / 60)} timer`}>
+        Trybe videos
+      </SectionLabel>
 
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div className="flex flex-col gap-2">
@@ -157,7 +159,7 @@ export function TrybeTimer({ minutes, now, lit }: { minutes: number; now: Date; 
 
       {timer ? <CountdownBar left={clock.left} total={clock.total} done={clock.done} /> : null}
 
-      <Button variant={clock.running ? 'now' : 'quiet'} size="big" onClick={() => void plusOne()} aria-label="+1 video">
+      <Button variant={clock.running ? 'now' : 'quiet'} size="big" onClick={() => void plusOne()} aria-label="+1 video" className="sm:max-w-md">
         <PlusIcon className="h-6 w-6" strokeWidth={2} />1 video
       </Button>
 
@@ -173,7 +175,7 @@ export function TrybeTimer({ minutes, now, lit }: { minutes: number; now: Date; 
           </Button>
         ) : null}
       </div>
-    </Card>
+    </section>
   )
 }
 
@@ -209,14 +211,14 @@ export function WarmupCountdown() {
     )
   } else {
     body = (
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-4 gap-2 sm:max-w-md">
         {WARMUP_PRESETS.map((minutes) => (
           <button
             key={minutes}
             type="button"
             onClick={() => timers.start('warmup', minutes)}
             aria-label={`Start a ${minutes} minute timer`}
-            className="press flex min-h-[3.75rem] flex-col items-center justify-center rounded-xl border border-edge bg-white/[0.02] text-text-dim transition-colors duration-200 hover:border-edge-lit hover:bg-white/[0.05] hover:text-text"
+            className="press flex min-h-[3.75rem] flex-col items-center justify-center rounded-full border border-edge bg-white/[0.02] text-text-dim transition-colors duration-200 hover:border-edge-lit hover:bg-white/[0.05] hover:text-text"
           >
             <span className="numeric text-xl font-semibold leading-none">{minutes}</span>
             <span className="mt-1 text-xs leading-none">min</span>
@@ -227,9 +229,9 @@ export function WarmupCountdown() {
   }
 
   return (
-    <Card className="flex flex-col gap-4 p-5 sm:p-6" aria-label="Timer" role="region">
+    <section className="flex flex-col gap-4" aria-label="Timer">
       <SectionLabel trailing="Used for warm-ups">Timer</SectionLabel>
       {body}
-    </Card>
+    </section>
   )
 }

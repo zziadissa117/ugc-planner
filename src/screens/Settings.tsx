@@ -78,7 +78,7 @@ export function Settings() {
   }, [data, json])
 
   return (
-    <section className="mx-auto flex max-w-3xl flex-col gap-8">
+    <section className="flex w-full flex-col gap-8">
       <ScreenHeader kicker="Setup" title="Your account and your week" />
 
       {exportIsStale ? (
@@ -88,14 +88,14 @@ export function Settings() {
       ) : null}
 
       {/* Everything here is set once and folded. */}
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col">
         <AccountAndKeys />
 
         <InviteLinks />
 
         <Link
           to="/start"
-          className={`${CARD_CLASS} press group flex min-h-tap items-center justify-between gap-3 px-5 text-base font-semibold text-text transition-colors duration-200 hover:border-edge-lit`}
+          className={`${CARD_CLASS} press group flex min-h-tap items-center justify-between gap-3 text-base font-semibold text-text transition-colors duration-200 hover:border-edge-lit`}
         >
           <span>Edit my recording week</span>
           <span className="flex items-center gap-2 text-state-later">
@@ -106,7 +106,7 @@ export function Settings() {
 
         <Disclosure summary="Backup" trailing="Export / import">
           <div className="flex flex-col gap-3 pt-1">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:max-w-md">
               <Button onClick={() => void handleExport()}>
                 <UploadIcon className="h-5 w-5" />
                 Export
@@ -125,7 +125,7 @@ export function Settings() {
               className={`${INPUT_CLASS} h-32 w-full resize-y py-3 font-mono text-xs`}
             />
 
-            <Button variant="waiting" onClick={() => void handleImport()} disabled={json === ''}>
+            <Button variant="waiting" onClick={() => void handleImport()} disabled={json === ''} className="sm:max-w-md">
               Import - replaces everything
             </Button>
 

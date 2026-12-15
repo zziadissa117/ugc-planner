@@ -17,7 +17,8 @@ import { campaignsInOrder, instant, shortDay } from '../data/ideate'
 import type { Campaign, CampaignAccount, IdeateNote } from '../data/schema'
 import { useData } from '../data/useData'
 import { useLoaded } from '../data/useLoaded'
-import { SectionLabel, Card } from './ui'
+import { TILE_CLASS, TILE_ON_CLASS } from './styles'
+import { SectionLabel } from './ui'
 
 interface CampaignNotesRow {
   campaign: Campaign
@@ -63,11 +64,10 @@ export function CampaignNotes() {
   return (
     <section className="flex flex-col gap-3" aria-label="Notes">
       <SectionLabel trailing={`${total} ${total === 1 ? 'note' : 'notes'}`}>Notes</SectionLabel>
-      <Card className="p-3">
         {/* Dense, so an open campaign's notes - a full-width item right
             after its tile - drop under that tile's row and the rest of the
             row stays put. */}
-        <ul className="grid grid-flow-row-dense grid-cols-2 gap-2 sm:grid-cols-3">
+        <ul className="grid grid-flow-row-dense grid-cols-2 gap-x-4 gap-y-3 pt-1 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
           {rows.map((row) => (
             <NotesTile
               key={row.campaign.id}
@@ -77,7 +77,6 @@ export function CampaignNotes() {
             />
           ))}
         </ul>
-      </Card>
     </section>
   )
 }
@@ -100,8 +99,8 @@ function NotesTile({ row, open, onToggle }: { row: CampaignNotesRow; open: boole
           aria-controls={panel}
           onClick={onToggle}
           title={row.campaign.name}
-          className={`press flex h-full min-h-tap w-full flex-col gap-1 rounded-xl px-3 py-2.5 text-left transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
-            open ? 'bg-brand/10 ring-1 ring-brand/50' : 'bg-white/[0.03] hover:bg-white/[0.06]'
+          className={`press flex h-full min-h-tap w-full flex-col gap-1 py-1.5 text-left transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+            open ? TILE_ON_CLASS : `${TILE_CLASS} hover:border-brand`
           }`}
         >
           <span className="flex items-baseline justify-between gap-2">
@@ -114,7 +113,7 @@ function NotesTile({ row, open, onToggle }: { row: CampaignNotesRow; open: boole
 
       {open ? (
         <li id={panel} className="settle-in col-span-full">
-          <ul aria-label={`${row.campaign.name} notes`} className="flex flex-col divide-y divide-rule rounded-xl bg-white/[0.02] px-3">
+          <ul aria-label={`${row.campaign.name} notes`} className={`${TILE_ON_CLASS} flex flex-col divide-y divide-rule`}>
             {row.notes.map((note) => {
               const handle = handleOf(note.account_id)
               return (

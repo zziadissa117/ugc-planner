@@ -20,7 +20,7 @@ import { CampaignIdeas } from '../components/CampaignIdeas'
 import { PostizChannels } from '../components/PostizChannels'
 import { FlameIcon, PlatformGlyph } from '../components/icons'
 import { Button, Disclosure, ScreenHeader, SectionLabel } from '../components/ui'
-import { CARD_CLASS, INPUT_CLASS, buttonClass } from '../components/styles'
+import { INPUT_CLASS, TILE_CLASS, TILE_ON_CLASS, buttonClass } from '../components/styles'
 import type {
   Campaign as CampaignRow,
   CampaignAccount,
@@ -127,7 +127,7 @@ export function Campaign() {
 
   if (missing) {
     return (
-      <section className="mx-auto flex max-w-3xl flex-col gap-4">
+      <section className="flex w-full flex-col gap-4">
         <p className="text-base text-text-dim">No such campaign.</p>
         <Link to="/campaigns" className="meta text-state-later underline underline-offset-4">
           Back to campaigns
@@ -146,7 +146,7 @@ export function Campaign() {
   const uncounted = hasMonthlyOverride(campaign) ? null : resultsTerms(campaign)
 
   return (
-    <section className="mx-auto flex max-w-3xl flex-col gap-9">
+    <section className="flex w-full flex-col gap-9">
       <CampaignTitle name={campaign.name} onSave={(next) => saveColumn({ name: next })} />
 
       {/* Just restored from the archive: the Postiz channels it had switched
@@ -183,7 +183,7 @@ export function Campaign() {
 
       <div className="flex flex-col gap-3">
         <SectionLabel>Terms</SectionLabel>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-6 pt-1 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]">
           {isRetainer(campaign) ? (
             <InlineEdit
               label="Retainer a month"
@@ -260,7 +260,7 @@ export function Campaign() {
           />
           {/* Trybe: sent to the brand, no platforms. */}
           {isTrybe(campaign) ? null : (
-            <div className={`${CARD_CLASS} flex min-w-0 flex-col gap-2 px-4 py-3`}>
+            <div className={`${TILE_CLASS} flex min-w-0 flex-col gap-2`}>
               <span className="label text-state-later">Platforms</span>
               {live.length === 0 ? (
                 <span className="text-base text-state-later">none yet</span>
@@ -424,7 +424,7 @@ function CampaignTitle({ name, onSave }: { name: string; onSave: (next: string) 
             setDraft(name)
             setEditing(true)
           }}
-          className="press max-w-full break-words rounded-md text-left"
+          className="press max-w-full break-words text-left"
         >
           {name}
         </button>
@@ -438,11 +438,12 @@ function CampaignTitle({ name, onSave }: { name: string; onSave: (next: string) 
   )
 }
 
-/** One term of the deal, as a card that turns into a box when tapped.
+/** One term of the deal, that turns into a box when tapped.
  *
- *  A visible edge, because this used to be borderless text and the one
- *  control he most needed (the rate) read as a label - "doesn't even let me
- *  set a per post rate". A value nobody has typed reads "not saved yet". */
+ *  The value carries a dotted underline - the app's mark for a figure he can
+ *  change. There is no card round it any more, and as plain text the one
+ *  control he most needed (the rate) once read as a label - "doesn't even let
+ *  me set a per post rate". A value nobody has typed reads "not saved yet". */
 function InlineEdit({
   label,
   display,
@@ -454,7 +455,7 @@ function InlineEdit({
   inputMode,
 }: {
   label: string
-  /** What the card shows; null for "not saved yet". */
+  /** What is shown; null for "not saved yet". */
   display: ReactNode | null
   initial: string
   parse: (raw: string) => number | null
@@ -492,7 +493,7 @@ function InlineEdit({
 
   if (editing) {
     return (
-      <div className={`${CARD_CLASS} flex min-w-0 flex-col gap-2 !border-brand/60 px-3 py-3`}>
+      <div className={`${TILE_ON_CLASS} flex min-w-0 flex-col gap-2`}>
         <span className="label text-state-later">{label}</span>
         <input
           value={draft}
@@ -536,17 +537,20 @@ function InlineEdit({
         setError(null)
         setEditing(true)
       }}
-      className={`${CARD_CLASS} press flex min-w-0 flex-col gap-2 px-4 py-3 text-left transition-colors duration-200 hover:border-edge-lit`}
+      className={`${TILE_CLASS} press flex min-w-0 flex-col gap-2 text-left transition-colors duration-200 hover:border-brand`}
     >
       <span className="label text-state-later">{label}</span>
       {display === null ? (
-        <span className="text-base text-state-later">not saved yet</span>
+        <span className={`text-base text-state-later ${CHANGEABLE}`}>not saved yet</span>
       ) : (
-        <span className="numeric break-words text-xl font-semibold leading-tight text-text">{display}</span>
+        <span className={`numeric break-words text-xl font-semibold leading-tight text-text ${CHANGEABLE}`}>{display}</span>
       )}
     </button>
   )
 }
+
+/** A figure that can be changed by tapping it. */
+const CHANGEABLE = 'underline decoration-state-later/60 decoration-dotted decoration-1 underline-offset-[6px]'
 
 /** The headline for a deal with no fixed figure: the rate it pays on views,
  *  ad spend or sales, big, and what it depends on. Nothing is worked out from
@@ -954,7 +958,7 @@ function ArchiveCampaign({ name, onArchive }: { name: string; onArchive: () => P
         Archive {name}? It stops being owed and counted, and leaves every screen. You can bring it back from
         Archived on Campaigns.
       </p>
-      <div className="flex gap-2">
+      <div className="flex gap-2 sm:max-w-md">
         <Button onClick={() => setConfirming(false)} className="flex-1">
           Keep it
         </Button>

@@ -68,7 +68,7 @@ export function AccountsWarning() {
   return (
     <p
       role="alert"
-      className="rounded-2xl border border-state-blocked/60 bg-state-blocked/10 px-5 py-4 text-lg font-semibold leading-snug text-state-blocked"
+      className="border-l-2 border-state-blocked py-1 pl-3 text-lg font-semibold leading-snug text-state-blocked"
     >
       If you're going to run a campaign, add your accounts now. Don't wait.
     </p>
@@ -197,7 +197,7 @@ export function AccountsEditor({
       {loaded !== null && !hasAccountsAdded(accounts, campaignId) ? <AccountsWarning /> : null}
 
       {adding ? (
-        <div className={`${CARD_CLASS} settle-in flex flex-col gap-3 p-4`}>
+        <div className="settle-in flex flex-col gap-3 pb-2">
           <div className="flex flex-wrap gap-2">
             {KNOWN_PLATFORMS.map((name) => {
               const already = chosen.has(name.toLowerCase())
@@ -275,7 +275,7 @@ export function AccountsEditor({
           ) : null}
 
           {mode === 'shared' ? (
-            <div className={`${CARD_CLASS} flex flex-col gap-3 p-4`}>
+            <div className={`${CARD_CLASS} grid gap-x-10 gap-y-3 pt-4 lg:grid-cols-2`}>
               <LoginLine
                 key={`email-${shared.email}`}
                 name="Email"
@@ -296,9 +296,9 @@ export function AccountsEditor({
             </div>
           ) : null}
 
-          <ul className="flex flex-col gap-3">
+          <ul className="grid gap-x-10 lg:grid-cols-2">
             {accounts.map((account) => (
-              <li key={account.id} className={`${CARD_CLASS} p-4`}>
+              <li key={account.id} className={`${CARD_CLASS} min-w-0 py-5`}>
                 <AccountRow account={account} separate={mode === 'separate'} onPatch={patch} />
               </li>
             ))}

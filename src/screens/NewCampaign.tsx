@@ -183,7 +183,7 @@ export function NewCampaign() {
   const accountsAdded = accounts.some((a) => a.handle.trim() !== '')
 
   return (
-    <section className="mx-auto flex max-w-3xl flex-col gap-9">
+    <section className="flex w-full flex-col gap-9">
       <ScreenHeader kicker="Campaigns" title="New campaign" />
 
       <Question label="Campaign name">
@@ -200,7 +200,7 @@ export function NewCampaign() {
 
       <Question label="What kind of campaign?" group>
         {(id) => (
-          <div role="radiogroup" aria-labelledby={id} className="grid gap-3 sm:grid-cols-2">
+          <div role="radiogroup" aria-labelledby={id} className="grid gap-x-8 sm:grid-cols-2">
             {CAMPAIGN_KINDS.map((option, index) => (
               <ChoiceCard
                 key={option.id}
@@ -270,7 +270,7 @@ export function NewCampaign() {
       <Question label="How many videos?" group>
         {(id) => (
           <>
-            <div role="radiogroup" aria-labelledby={id} className="grid gap-3 sm:grid-cols-3">
+            <div role="radiogroup" aria-labelledby={id} className="grid gap-x-8 sm:grid-cols-3">
               {VOLUMES.map((option, index) => (
                 <ChoiceCard
                   key={option.id}
@@ -299,7 +299,7 @@ export function NewCampaign() {
       >
         {(id) => (
           <>
-            <div role="radiogroup" aria-labelledby={id} className="grid grid-cols-2 gap-3">
+            <div role="radiogroup" aria-labelledby={id} className="grid grid-cols-2 gap-x-8">
               <ChoiceCard selected={highQuality === true} onSelect={() => setHighQuality(true)} title="Yes" />
               <ChoiceCard
                 index={1}
@@ -350,9 +350,9 @@ export function NewCampaign() {
             {accounts.length === 0 ? (
               <p className="text-base text-text-dim">Pick a platform above and put its login here.</p>
             ) : (
-              <ul className="flex flex-col gap-3">
+              <ul className="flex flex-col">
                 {accounts.map((draft) => (
-                  <li key={draft.platform} className={`${CARD_CLASS} flex flex-col gap-3 p-4`}>
+                  <li key={draft.platform} className={`${CARD_CLASS} flex flex-col gap-3 py-5`}>
                     <span className="text-lg font-semibold text-text">{draft.platform}</span>
                     <div className="grid gap-3 sm:grid-cols-3">
                       <LoginBox

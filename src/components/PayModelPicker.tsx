@@ -103,7 +103,7 @@ export function PayModelPicker({
         <div
           id={tipId}
           role="tooltip"
-          className="pop-in absolute inset-x-0 top-full z-30 mt-2 rounded-2xl border border-edge-lit bg-surface-raised px-4 py-3 shadow-[0_16px_40px_rgba(0,0,0,0.55)]"
+          className="pop-in absolute inset-x-0 top-full z-30 mt-2 sm:right-auto sm:max-w-md rounded-2xl border border-edge-lit bg-surface-raised px-4 py-3 shadow-[0_16px_40px_rgba(0,0,0,0.55)]"
         >
           <p className="text-sm font-semibold text-text">{shown.label}</p>
           <p className="mt-1 text-sm leading-relaxed text-text-dim">{shown.means}</p>

@@ -2,8 +2,8 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 
 import { ChevronRightIcon, PlatformGlyph, PlusIcon } from '../components/icons'
-import { CARD_CLASS, buttonClass } from '../components/styles'
-import { Card, ScreenHeader, SectionLabel } from '../components/ui'
+import { CARD_CLASS, TILE_CLASS, buttonClass } from '../components/styles'
+import { ScreenHeader, SectionLabel } from '../components/ui'
 import type { Campaign, CampaignAccount } from '../data'
 import { hasAccountsAdded } from '../data/accountsAdded'
 import { isRetainer, isTrybe } from '../data/campaignKind'
@@ -56,7 +56,7 @@ export function Campaigns() {
   const archived = loaded?.archived ?? 0
 
   return (
-    <section className="mx-auto flex max-w-3xl flex-col gap-8">
+    <section className="flex w-full flex-col gap-8">
       <ScreenHeader
         kicker="Campaigns"
         title="Your campaigns"
@@ -71,7 +71,7 @@ export function Campaigns() {
       />
 
       {campaigns === null ? null : campaigns.length === 0 ? (
-        <div className={`${CARD_CLASS} flex flex-col items-start gap-4 p-6`}>
+        <div className={`${CARD_CLASS} flex flex-col items-start gap-4 pt-6`}>
           <p className="text-base text-text-dim">No campaigns yet.</p>
           <Link to="/campaigns/new" aria-label="New campaign" className={buttonClass('now')}>
             <PlusIcon className="h-5 w-5" />
@@ -121,7 +121,7 @@ function Group({
   return (
     <div className="flex flex-col gap-3">
       <SectionLabel trailing={campaigns.length}>{label}</SectionLabel>
-      <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-7 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
         {campaigns.map((campaign, index) => (
           <li key={campaign.id} className="settle-in flex" style={{ '--i': offset + index } as CSSProperties}>
             <CampaignTile campaign={campaign} accounts={accounts} />
@@ -156,7 +156,7 @@ function CampaignTile({
   return (
     <Link
       to={`/campaigns/${campaign.id}`}
-      className={`${CARD_CLASS} press flex min-w-0 flex-1 flex-col gap-4 p-4 transition-[border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-edge-lit`}
+      className={`${TILE_CLASS} press flex min-w-0 flex-1 flex-col gap-4 transition-colors duration-200 hover:border-brand`}
     >
       <div className="min-w-0">
         <h3 className="display break-words text-xl text-text md:text-2xl">{campaign.name}</h3>
@@ -242,13 +242,7 @@ function MoneySummary({
   return (
     <section className="flex flex-col gap-3" aria-label="Money">
       <SectionLabel>Money</SectionLabel>
-      <Card className="relative overflow-hidden">
-        {/* The deck's blue glow, behind the headline only. */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -right-20 -top-28 h-72 w-72 rounded-full bg-[radial-gradient(closest-side,rgba(101,133,245,0.32),rgba(29,64,194,0.12)_55%,transparent)]"
-        />
-        <div className="relative flex flex-col gap-6 p-5 sm:p-6">
+      <div className="flex flex-col gap-6 pt-2">
           <div>
             <p className="kicker">Signed contracts</p>
             <p className="numeric mt-3 font-bold leading-none text-text" style={{ fontSize: 'clamp(2.5rem, 12vw, 3.5rem)' }}>
@@ -292,8 +286,7 @@ function MoneySummary({
               </ul>
             </div>
           ) : null}
-        </div>
-      </Card>
+      </div>
 
       {unrated.length > 0 ? (
         <p className="meta text-state-later">
@@ -322,7 +315,7 @@ function MoneySummary({
 /** One figure under the headline: a small caption, the amount, its period. */
 function Stat({ label, cents, per }: { label: string; cents: number; per: string }) {
   return (
-    <div className="flex min-w-0 flex-col justify-between gap-2 rounded-xl border border-edge bg-white/[0.025] px-4 py-3.5">
+    <div className={`${TILE_CLASS} flex min-w-0 flex-col justify-between gap-2`}>
       <dt className="label text-state-later">{label}</dt>
       <dd className="numeric text-[1.375rem] font-semibold leading-none text-text">
         <RollingCents cents={cents} />{' '}

@@ -27,7 +27,7 @@ export function ScreenError() {
   const stack = error instanceof Error && error.stack ? error.stack : null
 
   return (
-    <section role="alert" className="mx-auto flex max-w-screen-sm flex-col gap-5">
+    <section role="alert" className="flex w-full flex-col gap-5">
       <SectionLabel tone="blocked">This screen hit a problem</SectionLabel>
       <p className="text-lg leading-snug text-text">
         Nothing you saved is lost - everything is kept on this device. Reloading usually puts it right.

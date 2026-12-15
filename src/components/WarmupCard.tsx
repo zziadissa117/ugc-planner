@@ -1,9 +1,10 @@
 // TODAY's way into the warm-up checklist (src/screens/Warmup.tsx), right under
 // the calendar. It was one thin line far down the screen that only showed up
 // once an account was being warmed up, and nobody found it: "make it a little
-// bit more visible for the students to actually find it". So it is a card, it
-// is always in the same place, and it always says the next thing to do - how
-// many steps are waiting today, or to choose the accounts.
+// bit more visible for the students to actually find it". So it is a tall row
+// with its own icon, it is always in the same place, and it always says the
+// next thing to do - how many steps are waiting today, or to choose the
+// accounts.
 //
 // Like the batch line, the list itself is never on TODAY, and nothing here
 // holds an account off posting.
@@ -35,7 +36,7 @@ export function WarmupCard({ today }: { today: string }) {
   return (
     <Link
       to="/warmup"
-      className={`${CARD_CLASS} press group flex min-h-[4.75rem] items-center gap-4 px-4 py-3 transition-colors duration-200 hover:border-edge-lit focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:px-5`}
+      className={`${CARD_CLASS} press group flex min-h-[4.75rem] items-center gap-4 py-3 transition-colors duration-200 hover:border-edge-lit focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand`}
     >
       <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand/15 text-brand">
         <FlameIcon className="h-6 w-6" />

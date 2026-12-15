@@ -42,7 +42,7 @@ function shortDate(iso: string): string {
 
 function NotForYou({ message = 'Only the coach can open this.' }: { message?: string }) {
   return (
-    <section className="mx-auto flex max-w-3xl flex-col items-start gap-4">
+    <section className="flex w-full flex-col items-start gap-4">
       <p className="text-base text-text-dim">{message}</p>
       <Link to="/" className={buttonClass('quiet')}>
         Home
@@ -90,7 +90,7 @@ export function Coach() {
       : []
 
   return (
-    <section className="mx-auto flex max-w-3xl flex-col gap-7">
+    <section className="flex w-full flex-col gap-7">
       <ScreenHeader kicker="Coach" title="Students" />
 
       {state.kind === 'loading' ? <p className="text-base text-state-later">Loading…</p> : null}
@@ -115,7 +115,7 @@ export function Coach() {
       ) : null}
 
       {students.length > 0 ? (
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="grid gap-x-12 sm:grid-cols-2 xl:grid-cols-3">
           {students.map((student, index) => (
             <li key={student.id} className="settle-in" style={{ '--i': index } as CSSProperties}>
               <StudentCard student={student} now={now} />
@@ -132,7 +132,7 @@ function StudentCard({ student, now }: { student: StudentSummary; now: Date }) {
   return (
     <Link
       to={`/coach/${student.id}`}
-      className={`${CARD_CLASS} press group flex h-full flex-col gap-3 p-5 transition-colors duration-200 hover:border-edge-lit`}
+      className={`${CARD_CLASS} press group flex h-full flex-col gap-3 py-5 transition-colors duration-200 hover:border-edge-lit`}
     >
       <span className="flex items-start justify-between gap-3">
         <span className="flex min-w-0 flex-col gap-0.5">
@@ -244,7 +244,7 @@ export function CoachStudent() {
   const first = student?.name?.trim().split(/\s+/)[0]
 
   return (
-    <section className="mx-auto flex max-w-3xl flex-col gap-7">
+    <section className="flex w-full flex-col gap-7">
       <div className="flex flex-col gap-4">
         <Link to="/coach" className="meta inline-flex items-center gap-1.5 self-start font-semibold text-state-later hover:text-text">
           <BackIcon className="h-4 w-4" />

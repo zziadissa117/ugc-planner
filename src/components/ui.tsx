@@ -2,7 +2,7 @@
 //
 // The look is the UGC Roadmap deck's, the same as the onboarding quiz
 // (roadmap.tsx): near-black with a blue glow, spaced blue capitals over bold
-// cream titles, softly rounded dark cards, blue pill buttons. These used to be
+// cream titles, flat full-width sections, blue pill buttons. These used to be
 // re-typed on every screen as long class strings, a little differently each
 // time. One copy here means one place to get it right.
 //
@@ -78,7 +78,7 @@ export function SectionLabel({
   )
 }
 
-/** The deck's dark card. */
+/** A flat, full-width section under a hairline - see CARD_CLASS. */
 export function Card({ children, className = '', ...rest }: { children: ReactNode; className?: string } & Omit<ComponentProps<'div'>, 'children'>) {
   return (
     <div className={`${CARD_CLASS} ${className}`} {...rest}>
@@ -100,8 +100,8 @@ export function Button({
   return <button type={type} className={`${buttonClass(variant, size)} ${className}`} {...props} />
 }
 
-/** A whole block that is one tap - FILM, POST. Cards are allowed exactly
- *  here, where the edge says "all of this is the button". */
+/** A whole block that is one tap - FILM, POST: the blue pill when it is the
+ *  thing to do, otherwise a flat row under a hairline. */
 export function ActionTile({
   icon,
   label,
@@ -115,9 +115,9 @@ export function ActionTile({
   className?: string
 } & ({ to: string; onClick?: never } | { to?: never; onClick: () => void })) {
   const classes = [
-    'press group flex min-h-[4.75rem] items-center justify-between gap-3 rounded-2xl border px-5 transition-[transform,filter,border-color] duration-200 hover:-translate-y-0.5',
+    'press group flex min-h-[4.75rem] items-center justify-between gap-3 transition-[transform,filter,border-color] duration-200',
     lit
-      ? 'border-white/20 bg-[linear-gradient(135deg,#6585F5_0%,#1D40C2_100%)] text-white shadow-[0_24px_60px_-24px_rgba(72,108,245,0.75),inset_0_1px_0_rgba(255,255,255,0.25)] hover:brightness-110'
+      ? 'rounded-full border border-white/20 px-7 bg-[linear-gradient(135deg,#6585F5_0%,#1D40C2_100%)] text-white shadow-[0_24px_60px_-24px_rgba(72,108,245,0.75),inset_0_1px_0_rgba(255,255,255,0.25)] hover:brightness-110'
       : `${CARD_CLASS} text-text hover:border-edge-lit`,
     className,
   ].join(' ')
@@ -163,7 +163,7 @@ export function Disclosure({
   className?: string
 } & Omit<ComponentProps<'details'>, 'children'>) {
   return (
-    <details className={`group/disclosure ${CARD_CLASS} px-5 ${className}`} {...details}>
+    <details className={`group/disclosure ${CARD_CLASS} ${className}`} {...details}>
       <summary className="flex min-h-tap cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
         <span className={`min-w-0 flex-1 text-base font-semibold ${tone === 'text' ? 'text-text' : TONE_TEXT[tone]}`}>
           {summary}

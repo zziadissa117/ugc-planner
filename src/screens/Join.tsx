@@ -44,7 +44,7 @@ export function Join() {
 
   if (!auth.configured) {
     return (
-      <section className="mx-auto flex max-w-screen-sm flex-col gap-6">
+      <section className="flex w-full flex-col gap-6">
         <ScreenHeader title="Join the planner" />
         <p className="text-base text-state-blocked">Sign-in is not set up on this copy of the planner.</p>
       </section>
@@ -53,7 +53,7 @@ export function Join() {
 
   if (auth.email) {
     return (
-      <section className="mx-auto flex max-w-screen-sm flex-col gap-6">
+      <section className="flex w-full flex-col gap-6">
         <ScreenHeader title="Join the planner" />
         <p className="text-base text-text-dim">
           You are signed in as <span className="text-text">{auth.email}</span>.
@@ -68,7 +68,7 @@ export function Join() {
 
   if (status !== null && status !== 'open') {
     return (
-      <section className="mx-auto flex max-w-screen-sm flex-col gap-6">
+      <section className="flex w-full flex-col gap-6">
         <ScreenHeader title="Join the planner" />
         <p className="text-base text-state-blocked">{INVITE_REFUSALS[status]} Ask for a new one.</p>
       </section>
@@ -76,7 +76,7 @@ export function Join() {
   }
 
   return (
-    <section className="mx-auto flex max-w-screen-sm flex-col gap-6">
+    <section className="flex w-full flex-col gap-6">
       <ScreenHeader title="Join the planner" />
       <p className="text-base text-text-dim">Checking your invite...</p>
     </section>

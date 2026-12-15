@@ -541,8 +541,8 @@ export function WeekCalendar({
 
           {picked ? (
             <div
-              className="settle-in flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl py-2.5 pl-4 pr-2.5"
-              style={{ background: 'rgba(134,168,255,0.08)', boxShadow: 'inset 0 0 0 1px rgba(134,168,255,0.3)' }}
+              className="settle-in flex flex-wrap items-center gap-x-3 gap-y-2 py-1 pl-3"
+              style={{ borderLeft: `2px solid ${R.blue}` }}
             >
               <span aria-hidden className="size-2.5 shrink-0 rounded-[3px]" style={SWATCH[picked.kind]} />
               <p className="min-w-0 flex-1 text-[14px] leading-snug" style={{ color: R.body }}>
@@ -595,8 +595,8 @@ export function WeekCalendar({
           {message ? (
             <p
               role="status"
-              className="rounded-xl px-4 py-2.5 text-[14px]"
-              style={{ background: 'rgba(240,168,60,0.10)', color: AMBER, boxShadow: 'inset 0 0 0 1px rgba(240,168,60,0.3)' }}
+              className="py-1 pl-3 text-[14px]"
+              style={{ color: AMBER, borderLeft: `2px solid ${AMBER}` }}
             >
               {message}
             </p>
@@ -606,10 +606,11 @@ export function WeekCalendar({
 
       <div
         ref={scroller}
-        className="max-h-[min(62vh,640px)] overflow-y-auto overscroll-contain rounded-2xl"
+        // Flat: a hairline above the week and one below, where it scrolls.
+        className="max-h-[min(62vh,640px)] overflow-y-auto overscroll-contain"
         style={{
-          background: 'rgba(13,15,20,0.92)',
-          boxShadow: `inset 0 0 0 1px ${R.edge}, 0 30px 60px -30px rgba(0,0,0,0.85)`,
+          borderTop: `1px solid ${R.edge}`,
+          borderBottom: `1px solid ${R.edge}`,
           scrollbarWidth: 'thin',
           scrollbarColor: `${R.edge} transparent`,
         }}
@@ -618,7 +619,7 @@ export function WeekCalendar({
             whatever the scrollbar takes. */}
         <div
           className="sticky top-0 z-40 grid grid-cols-[2.25rem_repeat(7,minmax(0,1fr))] backdrop-blur-md sm:grid-cols-[3.25rem_repeat(7,minmax(0,1fr))]"
-          style={{ background: 'rgba(13,15,20,0.9)', borderBottom: `1px solid ${R.edge}` }}
+          style={{ background: 'rgba(10,11,14,0.9)', borderBottom: `1px solid ${R.edge}` }}
         >
           <span />
           {order.map((weekday) => {

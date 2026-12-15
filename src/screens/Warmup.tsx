@@ -1,5 +1,5 @@
 // WARM-UP - the checklist for the accounts he picks, opened from TODAY's
-// warm-up card (src/components/WarmupCard.tsx) and from a campaign's accounts.
+// warm-up row (src/components/WarmupCard.tsx) and from a campaign's accounts.
 // His request: "whenever I create an account it needs to be warmed directly
 // and it could be a system implemented in the planner."
 //
@@ -7,7 +7,7 @@
 // ("Choose accounts", WarmupChooser.tsx): none is ever put here for him. With
 // nothing picked, choosing is the whole page.
 //
-// One card per account, in the campaigns' own order. The first card with
+// One section per account, in the campaigns' own order. The first one with
 // something waiting opens by itself; the rest stay one line tall. A step is
 // one line: its circle ticks it in one tap, and the tick stays where it is -
 // nothing reorders. What a step means, how to do it, where it is in the
@@ -79,7 +79,7 @@ export function Warmup() {
   }
 
   return (
-    <section className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+    <section className="flex w-full flex-col gap-6">
       {warming.length > 0 ? (
         <ScreenHeader
           kicker="Warm-up"
@@ -118,7 +118,7 @@ export function Warmup() {
               Choose accounts
             </Button>
           </div>
-          <ul aria-label="Accounts warming up" className="flex flex-col gap-3">
+          <ul aria-label="Accounts warming up" className="flex flex-col">
             {warming.map((row, index) => (
               <AccountCard key={row.account.id} row={row} startOpen={warming.length === 1 || index === firstWaiting} onMark={mark} />
             ))}
@@ -145,14 +145,14 @@ export function Warmup() {
 
 function AccountCard({ row, startOpen, onMark }: { row: WarmupAccount; startOpen: boolean; onMark: Mark }) {
   const { account, campaign, day, steps, toDo, ready } = row
-  // Decided once, when the screen opens: a card he is working through must
+  // Decided once, when the screen opens: a section he is working through must
   // not fold under his thumb on its last tick.
   const [open, setOpen] = useState(startOpen)
   const name = `${account.platform} ${handleOf(account.handle)}`
 
   return (
     <li>
-      <Card className="flex flex-col px-4" role="group" aria-label={name}>
+      <Card className="flex flex-col" role="group" aria-label={name}>
         <button
           type="button"
           aria-expanded={open}

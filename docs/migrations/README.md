@@ -103,10 +103,12 @@ user's own Postiz, and its hourly request count) is written but NOT yet applied.
 Server-only like 0015, so not in `schema.sql`; see `docs/POSTIZ_AND_COACH.md`.
 
 0034 (`access_pauses`: pausing a student's access from the Coach page) is
-written but NOT yet applied. Server-only like 0015, so not in `schema.sql`.
-Both the app and the functions work without it: nobody is paused, and Pause
-says it is not switched on in the database yet. The check in `requireUser`
-(`_shared/claude.ts`) reaches a function when that function is next deployed.
+live (checked 2026-12-15: the table, its three functions and the 30
+`_not_paused` policies). Server-only like 0015, so not in `schema.sql`.
+Both the app and the functions also work without it: nobody is paused, and
+Pause says it is not switched on in the database yet. The check in
+`requireUser` (`_shared/claude.ts`) reaches a function when that function is
+next deployed; so far `coach` has it.
 
 0016 (`weekly_pay_payouts_earnings`) is a DRAFT, not yet applied: weekly posting
 rate, per-account pay, payout schedule, `campaign_payouts`, `earnings_events`.

@@ -19,6 +19,12 @@ export interface AuthControls {
    *  while the app still looked signed in. Nothing syncs and the cutter
    *  cannot tick posts until he signs in again, so the app says so. */
   sessionLost: boolean
+  /** His coach paused this account (access.ts): the whole app is the paused
+   *  page until it is turned back on. Everything on the device is kept. */
+  paused: boolean
+  /** Asks the server again. Resolves to whether it is still paused, or null
+   *  when it could not be asked (offline, or signed out). */
+  checkPaused: () => Promise<boolean | null>
   requestStatus: 'idle' | 'sending' | 'sent' | 'error'
   requestError: string | null
   /** Magic-link sign-in: nothing to type but an email address. With an invite

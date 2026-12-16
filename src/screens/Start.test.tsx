@@ -36,6 +36,8 @@ function signedOut(overrides: Partial<AuthControls> = {}): AuthControls {
     email: null,
     settingUp: false,
     sessionLost: false,
+    paused: false,
+    checkPaused: async () => null,
     requestStatus: 'idle',
     requestError: null,
     requestLink: (...args) => requestLink(...args),

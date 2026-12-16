@@ -16,7 +16,7 @@ import { Button, ScreenHeader, StateDot } from '../components/ui'
 import { useConnection } from '../components/useConnection'
 import { COACH_NOTE_MAX_LENGTH } from '../data/constraints'
 import { campaignsInOrder, dayLabel, instant, localDay, periodRange, type IdeatePeriod } from '../data/ideate'
-import { deleteCoachNote, listStudents, loadStudent, saveCoachNote, type CoachNoteRow, type StudentSummary, type StudentWeek } from '../sync/coach'
+import { deleteCoachNote, listStudents, loadStudent, saveCoachNote, setStudentPaused, type CoachNoteRow, type StudentSummary, type StudentWeek } from '../sync/coach'
 
 const describe = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
@@ -84,6 +84,8 @@ export function Coach() {
     state.kind === 'ready'
       ? [...state.students].sort(
           (a, b) =>
+            // Paused students last; everyone else by who was here latest.
+            Number(Boolean(a.pausedAt)) - Number(Boolean(b.pausedAt)) ||
             (b.lastActiveAt ? instant(b.lastActiveAt) || 0 : -1) - (a.lastActiveAt ? instant(a.lastActiveAt) || 0 : -1) ||
             displayName(a).localeCompare(displayName(b)),
         )
@@ -136,13 +138,19 @@ function StudentCard({ student, now }: { student: StudentSummary; now: Date }) {
     >
       <span className="flex items-start justify-between gap-3">
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="display truncate text-xl text-text">{name}</span>
+          <span className={`display truncate text-xl ${student.pausedAt ? 'text-text-dim' : 'text-text'}`}>{name}</span>
           {student.name?.trim() && student.email ? <span className="meta truncate text-state-later">{student.email}</span> : null}
         </span>
         <ChevronRightIcon className="mt-1 h-5 w-5 shrink-0 text-brand transition-transform duration-200 group-hover:translate-x-0.5" />
       </span>
       {student.goal?.trim() ? <span className="line-clamp-2 text-base text-text-dim">{student.goal.trim()}</span> : null}
       <span className="meta mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-state-later">
+        {student.pausedAt ? (
+          <span className="flex items-center gap-2 text-state-blocked">
+            <StateDot tone="blocked" />
+            Paused since {shortDate(student.pausedAt)}
+          </span>
+        ) : null}
         <span>Joined {shortDate(student.joinedAt)}</span>
         <span>{student.lastActiveAt ? `Active ${ago(student.lastActiveAt, now)}` : 'Not active yet'}</span>
         <span className="flex items-center gap-2">
@@ -151,6 +159,88 @@ function StudentCard({ student, now }: { student: StudentSummary; now: Date }) {
         </span>
       </span>
     </Link>
+  )
+}
+
+// --- pausing a student ------------------------------------------------------------------
+
+/** Shuts a student out of the planner and lets them back in: "pause access to
+ *  someone... if he's ghosting me... just pause but not delete his data".
+ *  Pausing asks once, because it lands on somebody else's phone; resuming is
+ *  one tap. Says what the server answered, never what was hoped for. */
+function Access({
+  student,
+  first,
+  pausedAt,
+  onChange,
+}: {
+  student: StudentSummary
+  first: string | undefined
+  pausedAt: string | null
+  onChange: (pausedAt: string | null) => void
+}) {
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
+  const whose = first ? `${first}'s` : "this student's"
+
+  const set = async (pause: boolean) => {
+    setBusy(true)
+    setFailed(null)
+    try {
+      onChange(await setStudentPaused(student.id, pause))
+      setAsking(false)
+    } catch (error) {
+      setFailed(describe(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className={`${CARD_CLASS} flex flex-col gap-3 pt-4`} role="group" aria-label="Access">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        {pausedAt ? (
+          <>
+            <p className="flex items-baseline gap-2 text-base text-state-blocked">
+              <StateDot tone="blocked" />
+              <span>
+                Access paused since {shortDate(pausedAt)}. <span className="text-text-dim">Nothing is deleted.</span>
+              </span>
+            </p>
+            <Button size="small" disabled={busy} onClick={() => void set(false)}>
+              {busy ? 'Resuming...' : 'Resume access'}
+            </Button>
+          </>
+        ) : asking ? (
+          <>
+            <p className="min-w-0 flex-1 basis-72 text-base text-text-dim">
+              Pause {whose} access? They'll see a paused page instead of the planner until you turn it back on. Nothing is deleted.
+            </p>
+            <span className="flex items-center gap-2">
+              <Button variant="ghost" size="small" disabled={busy} onClick={() => setAsking(false)}>
+                Cancel
+              </Button>
+              <Button variant="blocked" size="small" disabled={busy} onClick={() => void set(true)}>
+                {busy ? 'Pausing...' : 'Pause access'}
+              </Button>
+            </span>
+          </>
+        ) : (
+          <>
+            <p className="text-base text-text-dim">Has access to the planner.</p>
+            <Button size="small" onClick={() => setAsking(true)}>
+              Pause access
+            </Button>
+          </>
+        )}
+      </div>
+      {failed ? (
+        <p role="alert" className="text-base text-state-blocked">
+          That didn't work: {failed}
+        </p>
+      ) : null}
+    </div>
   )
 }
 
@@ -171,6 +261,7 @@ export function CoachStudent() {
   const [week, setWeek] = useState<{ key: string; data: StudentWeek } | null>(null)
   const [failure, setFailure] = useState<{ key: string; state: StudentState } | null>(null)
   const [coachNotes, setCoachNotes] = useState<CoachNoteRow[]>([])
+  const [pausedAt, setPausedAt] = useState<string | null>(null)
   const key = `${studentId}|${period}`
   const attempt = `${key}|${tick}|${retry}`
 
@@ -182,6 +273,7 @@ export function CoachStudent() {
         if (cancelled) return
         setWeek({ key: attempt, data })
         setCoachNotes(data.coachNotes)
+        setPausedAt(data.student.pausedAt ?? null)
         setFailure(null)
       })
       .catch((error: unknown) => {
@@ -263,6 +355,9 @@ export function CoachStudent() {
             ) : null
           }
         />
+        {student && online ? (
+          <Access key={student.id} student={student} first={first} pausedAt={pausedAt} onChange={setPausedAt} />
+        ) : null}
       </div>
 
       {state.kind === 'offline' ? <p className="text-base text-state-later">Offline. The coach view needs a connection.</p> : null}

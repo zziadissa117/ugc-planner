@@ -71,6 +71,10 @@ nothing, whatever the action.
 
 { action: 'delete_note', id }
   -> { deleted: boolean }
+
+{ action: 'pause' | 'resume', student_id }
+  -> { pausedAt: ISO | null }                             // 0034_access_pauses.sql
+     503 { error } until 0034 is on the server
 ```
 
 **Who is a student:** an account with a row in `invite_uses` - it came in

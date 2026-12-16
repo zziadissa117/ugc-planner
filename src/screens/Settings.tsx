@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 
 import { ChevronRightIcon, CopyIcon, UploadIcon } from '../components/icons'
 import { Button, Disclosure, ScreenHeader } from '../components/ui'
+import { SignInForm } from '../components/SignInForm'
 import { CARD_CLASS, INPUT_CLASS } from '../components/styles'
 import { EXPORT_REMINDER_DAYS } from '../data'
 import { useData } from '../data/useData'
@@ -226,7 +227,6 @@ function Unsent() {
  *  to forget. */
 function Account() {
   const auth = useAuth()
-  const [email, setEmail] = useState('')
 
   if (!auth.configured) return null
 
@@ -249,32 +249,7 @@ function Account() {
       <p className="text-base text-text-dim">
         Sign in to keep your planner on every device you use. Everything works signed out too.
       </p>
-      <div className="flex gap-2">
-        <input
-          type="email"
-          inputMode="email"
-          autoComplete="email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          placeholder="you@example.com"
-          disabled={auth.requestStatus === 'sending' || auth.requestStatus === 'sent'}
-          className={`${INPUT_CLASS} min-w-0 flex-1 disabled:text-state-later`}
-        />
-        <Button
-          onClick={() => void auth.requestLink(email)}
-          disabled={
-            email.trim() === '' || auth.requestStatus === 'sending' || auth.requestStatus === 'sent'
-          }
-        >
-          {auth.requestStatus === 'sending' ? 'Sending...' : 'Send link'}
-        </Button>
-      </div>
-      {auth.requestStatus === 'sent' ? (
-        <p className="text-base text-state-posted">Check your email for the sign-in link.</p>
-      ) : null}
-      {auth.requestStatus === 'error' ? (
-        <p className="text-base text-state-blocked">{auth.requestError}</p>
-      ) : null}
+      <SignInForm auth={auth} />
     </div>
   )
 }

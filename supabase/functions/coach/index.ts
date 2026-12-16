@@ -9,6 +9,8 @@
 //     -> { note: CoachNoteRow }
 //   POST { action: 'delete_note', id }
 //     -> { deleted: boolean }
+//   POST { action: 'pause' | 'resume', student_id }
+//     -> { pausedAt: ISO | null }
 //
 // Owner only (_shared/owner.ts). Anyone else gets `{ enabled: false }` and
 // nothing, whatever they asked, the way `invites` answers - so a student's
@@ -34,6 +36,11 @@
 // trigger. Pulls never delete, so deleting a note dates it (deleted_at) and
 // moves updated_at: the deletion arrives like an edit and the planner stops
 // showing it.
+//
+// Pausing a student's access is a row in access_pauses (docs/migrations/
+// 0034_access_pauses.sql), dated when it starts and when it ends. The database
+// refuses them while one is open; nothing of theirs is deleted or changed, and
+// the coach still sees everything here.
 
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
 import { jsonResponse, requireUser, serviceClient } from '../_shared/claude.ts'
@@ -81,10 +88,21 @@ async function studentUse(db: Db, studentId: string): Promise<UseRow | null> {
   return data as UseRow | null
 }
 
+/** PostgREST's answer when a table's migration has not been run yet. */
+const missingTable = (error: { code?: string }) => error.code === 'PGRST205' || error.code === '42P01'
+
+/** Who is paused, and since when. None until the migration is run. */
+async function openPauses(db: Db, ids: readonly string[]): Promise<Map<string, string>> {
+  const answer = await db.from('access_pauses').select('user_id, paused_at').is('resumed_at', null).in('user_id', ids)
+  if (answer.error && missingTable(answer.error)) return new Map()
+  return new Map(rowsOf<{ user_id: string; paused_at: string }>('access_pauses', answer).map((p) => [p.user_id, p.paused_at]))
+}
+
 async function summaries(db: Db, uses: readonly UseRow[]): Promise<StudentSummary[]> {
   if (uses.length === 0) return []
   const ids = uses.map((u) => u.user_id)
-  const [settingsAnswer, keysAnswer, ...activity] = await Promise.all([
+  const [pauses, settingsAnswer, keysAnswer, ...activity] = await Promise.all([
+    openPauses(db, ids),
     db.from('user_settings').select('user_id, student_name, goal, onboarded_at').in('user_id', ids),
     db.from('user_ai_keys').select('user_id').eq('provider', 'postiz').in('user_id', ids),
     ...ACTIVITY.map(([table, column]) =>
@@ -121,6 +139,7 @@ async function summaries(db: Db, uses: readonly UseRow[]): Promise<StudentSummar
         onboardedAt: s?.onboarded_at ?? null,
         postizConnected: connected.has(u.user_id),
         lastActiveAt: last.get(u.user_id) ?? null,
+        pausedAt: pauses.get(u.user_id) ?? null,
       }
     })
     .sort((a, b) => (a.name ?? a.email ?? a.id).localeCompare(b.name ?? b.email ?? b.id, undefined, { sensitivity: 'base' }))
@@ -268,9 +287,31 @@ Deno.serve(async (req: Request) => {
       if (error) return jsonResponse({ error: `Could not delete the note (${error.message}).` }, 502)
       return jsonResponse({ deleted: (data ?? []).length > 0 })
     }
+
+    if (body.action === 'pause' || body.action === 'resume') {
+      if (!isUuid(body.student_id)) return jsonResponse({ error: 'student_id is required.' }, 400)
+      if (isOwner(body.student_id)) return jsonResponse({ error: 'That is your own account.' }, 400)
+      if (!(await studentUse(db, body.student_id))) return jsonResponse({ error: 'That account is not one of your students.' }, 404)
+
+      const { error } =
+        body.action === 'pause'
+          ? await db.from('access_pauses').insert({ user_id: body.student_id, paused_by: auth.userId })
+          : await db
+              .from('access_pauses')
+              .update({ resumed_at: new Date().toISOString() })
+              .eq('user_id', body.student_id)
+              .is('resumed_at', null)
+      // 23505: already paused, from another tab or device. That pause stands.
+      if (error && error.code !== '23505') {
+        if (missingTable(error)) return jsonResponse({ error: 'Pausing is not switched on in the database yet.' }, 503)
+        return jsonResponse({ error: `Could not ${body.action} their access (${error.message}).` }, 502)
+      }
+      // Read back rather than assumed, so the page shows what the server holds.
+      return jsonResponse({ pausedAt: (await openPauses(db, [body.student_id])).get(body.student_id) ?? null })
+    }
   } catch (error) {
     return jsonResponse({ error: `Could not read the student's rows (${error instanceof Error ? error.message : String(error)}).` }, 502)
   }
 
-  return jsonResponse({ error: 'action must be students, student, save_note or delete_note.' }, 400)
+  return jsonResponse({ error: 'action must be students, student, save_note, delete_note, pause or resume.' }, 400)
 })

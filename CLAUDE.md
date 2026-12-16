@@ -126,6 +126,15 @@ Five tabs:
 - **Coach** (`/coach`, `Coach.tsx`, owner only through the `coach` function):
   his students, each one's IDEATE, and notes to them. Notes he deletes are
   dated (`deleted_at`), never removed - pulls never delete rows.
+  **He can pause a student's access** ("if he's ghosting me... just pause but
+  not delete his data or anything"): "Pause access" on their page asks once,
+  "Resume access" is one tap, and a pause is a dated row (`access_pauses`,
+  migration 0034). While it is open the student's app is one page, "Your
+  access is paused" (`Paused.tsx`, `src/sync/access.ts`, remembered on the
+  device), and the database refuses every table of theirs. Nothing is deleted
+  on either side, and what they had not sent yet waits in the outbox: the
+  refusal is an error the sync reads as an outage (PT403), never an empty
+  answer. Not knowing - offline, no migration - never locks anyone out.
 - **SETUP** (`Settings.tsx`).
 
 > Removed at his request and not to be rebuilt: the planner that packed his

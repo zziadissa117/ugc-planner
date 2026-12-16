@@ -106,7 +106,27 @@ export async function requireUser(req: Request): Promise<Response | SignedIn> {
   })
   const { data, error } = await supabase.auth.getUser()
   if (error || !data.user) return jsonResponse({ error: 'Invalid or expired session.' }, 401)
+  if (await accessPaused(data.user.id)) return jsonResponse({ error: 'Your access is paused.', code: 'paused' }, 403)
   return { userId: data.user.id }
+}
+
+/** Whether the owner has paused this account (docs/migrations/
+ *  0034_access_pauses.sql). Their tables are shut by the database itself; this
+ *  is the same answer for the functions, which read with the service role. A
+ *  check that fails - the migration not run yet, the database away - lets them
+ *  through: a student in good standing is never locked out by an outage. */
+async function accessPaused(userId: string): Promise<boolean> {
+  const { data, error } = await serviceClient()
+    .from('access_pauses')
+    .select('id')
+    .eq('user_id', userId)
+    .is('resumed_at', null)
+    .limit(1)
+  if (error) {
+    console.warn(`access_pauses: ${error.message}`)
+    return false
+  }
+  return (data ?? []).length > 0
 }
 
 /** Service-role client, for the vault functions only. Never handed anything

@@ -102,6 +102,12 @@ and postiz_posts answer), whatever the lines below say.
 user's own Postiz, and its hourly request count) is written but NOT yet applied.
 Server-only like 0015, so not in `schema.sql`; see `docs/POSTIZ_AND_COACH.md`.
 
+0034 (`access_pauses`: pausing a student's access from the Coach page) is
+written but NOT yet applied. Server-only like 0015, so not in `schema.sql`.
+Both the app and the functions work without it: nobody is paused, and Pause
+says it is not switched on in the database yet. The check in `requireUser`
+(`_shared/claude.ts`) reaches a function when that function is next deployed.
+
 0016 (`weekly_pay_payouts_earnings`) is a DRAFT, not yet applied: weekly posting
 rate, per-account pay, payout schedule, `campaign_payouts`, `earnings_events`.
 `src/data/schema.sql.test.ts` runs it against the pre-0016 schema in
@@ -109,6 +115,10 @@ rate, per-account pay, payout schedule, `campaign_payouts`, `earnings_events`.
 `schema.sql`.
 
 ## Writing a new one
+
+A new table the app syncs has to be shut while a student is paused: end its
+migration with `select public.lock_when_paused('the_table');` (0034).
+`src/data/accessPauses.sql.test.ts` fails until a migration does.
 
 Make it re-runnable. The files up to 0006 pair `create table if not exists` with
 a bare `create policy`, so a second run creates nothing and then aborts on

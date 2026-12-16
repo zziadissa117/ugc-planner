@@ -31,6 +31,8 @@ export interface StudentSummary {
   onboardedAt: string | null
   postizConnected: boolean
   lastActiveAt: string | null
+  /** When he paused their access; null while they have it. */
+  pausedAt: string | null
 }
 
 export const NOTE_MAX_CHARS = 4000

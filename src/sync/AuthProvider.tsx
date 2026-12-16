@@ -16,6 +16,7 @@ import type { Session } from '@supabase/supabase-js'
 import { useData } from '../data/useData'
 import { AuthContext, type AuthControls } from './AuthContext'
 import { announceDataChanged } from '../data/changed'
+import { askPaused, rememberedPause, rememberPause } from './access'
 import { claimLocalRows } from './claim'
 import { drainOutbox, pullChanges } from './engine'
 import { getSupabaseClient, signIn, signOut as signOutRemote } from './auth'
@@ -60,9 +61,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [requestStatus, setRequestStatus] = useState<AuthControls['requestStatus']>('idle')
   const [requestError, setRequestError] = useState<string | null>(null)
   const [sessionLost, setSessionLost] = useState(false)
+  const [paused, setPaused] = useState(rememberedPause)
   // Set while he signs out on purpose, so that sign-out is not mistaken for
   // the server dropping him.
   const leaving = useRef(false)
+
+  /** The server's answer for whoever is signed in, remembered. */
+  const readPaused = useCallback(async (): Promise<boolean | null> => {
+    if (!client || typeof client.rpc !== 'function') return null
+    const answer = await askPaused(client)
+    if (answer !== null) {
+      rememberPause(answer)
+      setPaused(answer)
+    }
+    return answer
+  }, [client])
 
   // Sync is intentionally owned by the app root: UI writes stay local-first,
   // while this small loop drains the outbox after sign-in, on reconnect, and
@@ -81,6 +94,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (sessionExpired(session.expires_at, Date.now())) return
       running = true
       try {
+        // Paused: the server would refuse all of it. What is waiting on this
+        // device stays in the queue and goes up once access is back.
+        if (await readPaused()) return
+
         await claimLocalRows(data, { getAuthState: async () => ({ userId: session.user.id }) })
 
         // Once per device: queue the rows that were written before every path
@@ -144,7 +161,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.clearInterval(timer)
       window.removeEventListener('online', run)
     }
-  }, [client, data])
+  }, [client, data, readPaused])
 
   useEffect(() => {
     if (!client) return
@@ -220,9 +237,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setRequestStatus('idle')
   }, [])
 
+  const checkPaused = useCallback(async () => {
+    if (!client || !navigator.onLine) return null
+    const { data: { session } } = await client.auth.getSession()
+    if (!session || sessionExpired(session.expires_at, Date.now())) return null
+    const answer = await readPaused()
+    // Back in: what waited on this device goes up now, not at the next tick.
+    if (answer === false) void runNow.current?.()
+    return answer
+  }, [client, readPaused])
+
   const value = useMemo<AuthControls>(
-    () => ({ configured: client !== null, ready, email, settingUp, sessionLost, requestStatus, requestError, requestLink, signOut }),
-    [client, email, ready, requestError, requestLink, requestStatus, sessionLost, settingUp, signOut],
+    () => ({ configured: client !== null, ready, email, settingUp, sessionLost, paused, checkPaused, requestStatus, requestError, requestLink, signOut }),
+    [checkPaused, client, email, paused, ready, requestError, requestLink, requestStatus, sessionLost, settingUp, signOut],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

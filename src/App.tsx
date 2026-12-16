@@ -5,6 +5,8 @@ import { BriefsIcon, IdeateIcon, NowIcon, PostIcon, SetupIcon } from './componen
 import { isDataFailure, plainError } from './data/errorText'
 import { useData } from './data/useData'
 import { useLoaded } from './data/useLoaded'
+import { Glow } from './components/Glow'
+import { Paused } from './components/Paused'
 import { Button } from './components/ui'
 import { AuthContext } from './sync/AuthContext'
 import { WarmupTimersProvider } from './warmupTimers'
@@ -96,25 +98,13 @@ export function App() {
     return () => window.clearTimeout(timer)
   }, [failed])
 
+  // His coach paused this account: the paused page is the whole app, on every
+  // address, until it is turned back on (src/sync/access.ts).
+  if (auth?.paused) return <Paused auth={auth} />
+
   return (
     <div className="relative isolate flex min-h-dvh flex-col text-text">
-      {/* The deck's glow behind every screen, and its faint dot grid fading
-          out from it - the quiz's ground, carried into the planner. */}
-      {section === 'start' ? null : (
-        <>
-          <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[70vh] bg-[url('/roadmap/bg-logo.jpeg')] bg-cover bg-top opacity-90 [mask-image:linear-gradient(to_bottom,black_40%,transparent)]" />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[70vh]"
-            style={{
-              backgroundImage: 'radial-gradient(rgba(134,168,255,0.14) 1px, transparent 1px)',
-              backgroundSize: '22px 22px',
-              maskImage: 'radial-gradient(ellipse 70% 60% at 50% 0%, black 0%, transparent 75%)',
-              WebkitMaskImage: 'radial-gradient(ellipse 70% 60% at 50% 0%, black 0%, transparent 75%)',
-            }}
-          />
-        </>
-      )}
+      {section === 'start' ? null : <Glow />}
       {/* Above the routes, so a running warm-up timer outlives every screen
           change. It renders its own strip at the top of the page. */}
       <WarmupTimersProvider>

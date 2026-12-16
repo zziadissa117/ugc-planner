@@ -43,6 +43,8 @@ export interface StudentSummary {
   postizConnected: boolean
   /** The latest time any of their rows changed. */
   lastActiveAt: string | null
+  /** When he paused their access; null while they have it. */
+  pausedAt: string | null
 }
 
 /** Everything the coach view shows for one student and range. */
@@ -110,6 +112,14 @@ export async function saveCoachNote(note: CoachNoteInput): Promise<CoachNoteRow>
     body: note.body,
   })
   return answer.note
+}
+
+/** Shuts a student out of the planner, or lets them back in. Nothing of theirs
+ *  is deleted either way (docs/migrations/0034_access_pauses.sql). Resolves to
+ *  when the pause started, or null when they have access. */
+export async function setStudentPaused(studentId: string, paused: boolean): Promise<string | null> {
+  const answer = await call<{ pausedAt: string | null }>({ action: paused ? 'pause' : 'resume', student_id: studentId })
+  return answer.pausedAt
 }
 
 export async function deleteCoachNote(id: string): Promise<void> {

@@ -12,11 +12,13 @@ const listStudents = vi.fn()
 const loadStudent = vi.fn()
 const saveCoachNote = vi.fn()
 const deleteCoachNote = vi.fn()
+const setStudentPaused = vi.fn()
 vi.mock('../sync/coach', () => ({
   listStudents: () => listStudents(),
   loadStudent: (...a: unknown[]) => loadStudent(...a),
   saveCoachNote: (...a: unknown[]) => saveCoachNote(...a),
   deleteCoachNote: (...a: unknown[]) => deleteCoachNote(...a),
+  setStudentPaused: (...a: unknown[]) => setStudentPaused(...a),
 }))
 
 const STUDENT = 'student-1'
@@ -34,6 +36,7 @@ const summary = (extra: Partial<StudentSummary> = {}): StudentSummary => ({
   onboardedAt: '2026-11-03T10:30:00Z',
   postizConnected: true,
   lastActiveAt: new Date(2026, 10, 24, 12, 0).toISOString(),
+  pausedAt: null,
   ...extra,
 })
 
@@ -110,6 +113,7 @@ beforeEach(() => {
   loadStudent.mockReset()
   saveCoachNote.mockReset()
   deleteCoachNote.mockReset().mockResolvedValue(undefined)
+  setStudentPaused.mockReset()
 })
 
 afterEach(() => {
@@ -287,5 +291,71 @@ describe('/coach/:studentId', () => {
     renderAt(`/coach/${STUDENT}`)
     expect(await screen.findByText('Offline. The coach view needs a connection.')).toBeInTheDocument()
     expect(loadStudent).not.toHaveBeenCalled()
+  })
+})
+
+describe("pausing a student's access", () => {
+  const PAUSED_AT = new Date(2026, 10, 24, 14, 0).toISOString()
+
+  it('asks once, then says since when, and gives it back in one tap', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    loadStudent.mockResolvedValue(week())
+    setStudentPaused.mockResolvedValueOnce(PAUSED_AT).mockResolvedValueOnce(null)
+    renderAt(`/coach/${STUDENT}`)
+
+    const access = await screen.findByRole('group', { name: 'Access' })
+    await user.click(within(access).getByRole('button', { name: 'Pause access' }))
+    expect(setStudentPaused).not.toHaveBeenCalled()
+    expect(within(access).getByText(/Pause Sam's access\?.*Nothing is deleted\./)).toBeInTheDocument()
+
+    await user.click(within(access).getByRole('button', { name: 'Pause access' }))
+    expect(setStudentPaused).toHaveBeenCalledWith(STUDENT, true)
+    expect(await within(access).findByText(/Access paused since Nov 24\./)).toBeInTheDocument()
+    // Everything of theirs is still there for him to read.
+    expect(screen.getByRole('tab', { name: /^Vertus/ })).toBeInTheDocument()
+
+    await user.click(within(access).getByRole('button', { name: 'Resume access' }))
+    expect(setStudentPaused).toHaveBeenLastCalledWith(STUDENT, false)
+    expect(await within(access).findByText('Has access to the planner.')).toBeInTheDocument()
+  })
+
+  it('can be cancelled', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    loadStudent.mockResolvedValue(week())
+    renderAt(`/coach/${STUDENT}`)
+    const access = await screen.findByRole('group', { name: 'Access' })
+    await user.click(within(access).getByRole('button', { name: 'Pause access' }))
+    await user.click(within(access).getByRole('button', { name: 'Cancel' }))
+    expect(within(access).getByText('Has access to the planner.')).toBeInTheDocument()
+    expect(setStudentPaused).not.toHaveBeenCalled()
+  })
+
+  it('never says paused when the server did not do it', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    loadStudent.mockResolvedValue(week())
+    setStudentPaused.mockRejectedValue(new Error('Pausing is not switched on in the database yet.'))
+    renderAt(`/coach/${STUDENT}`)
+    const access = await screen.findByRole('group', { name: 'Access' })
+    await user.click(within(access).getByRole('button', { name: 'Pause access' }))
+    await user.click(within(access).getByRole('button', { name: 'Pause access' }))
+    expect(await within(access).findByRole('alert')).toHaveTextContent('Pausing is not switched on in the database yet.')
+    expect(within(access).queryByText(/Access paused since/)).toBeNull()
+  })
+
+  it('opens on the pause a student already has, and lists paused students last', async () => {
+    loadStudent.mockResolvedValue(week({ student: summary({ pausedAt: PAUSED_AT }) }))
+    const { unmount } = renderAt(`/coach/${STUDENT}`)
+    expect(await screen.findByText(/Access paused since Nov 24\./)).toBeInTheDocument()
+    unmount()
+
+    listStudents.mockResolvedValue([
+      summary({ pausedAt: PAUSED_AT }),
+      summary({ id: 'student-2', name: 'Kai Moreno', lastActiveAt: null }),
+    ])
+    renderAt('/coach')
+    const links = await screen.findAllByRole('link')
+    expect(links.map((l) => l.getAttribute('href'))).toEqual(['/coach/student-2', `/coach/${STUDENT}`])
+    expect(within(links[1]).getByText(/Paused since Nov 24/)).toBeInTheDocument()
+    expect(within(links[0]).queryByText(/Paused/)).toBeNull()
   })
 })

@@ -8,6 +8,7 @@ import { CARD_CLASS, INPUT_CLASS } from '../components/styles'
 import { EXPORT_REMINDER_DAYS } from '../data'
 import { useData } from '../data/useData'
 import { postMoneyShown, setPostMoneyShown } from '../postMoney'
+import { postOneBox, setPostOneBox } from '../postOneBox'
 import { MAX_ATTEMPTS, useAuth } from '../sync'
 import { AiKeys, PostizKey } from './AiKeys'
 import { InviteLinks } from './InviteLinks'
@@ -107,6 +108,7 @@ export function Settings() {
         </Link>
 
         <PostMoney />
+        <PostOneBox />
 
         <Disclosure summary="Backup" trailing="Export / import">
           <div className="flex flex-col gap-3 pt-1">
@@ -143,31 +145,63 @@ export function Settings() {
   )
 }
 
-/** Money on POST, on or off. The whole row is the switch. Blue when on: it is
- *  picked, which is the brand's job and no state. */
+/** Money on POST, on or off. */
 function PostMoney() {
   const [shown, setShown] = useState(postMoneyShown)
+  return (
+    <DeviceSwitch
+      label="Show money on POST"
+      on={shown}
+      onChange={(next) => {
+        setPostMoneyShown(next)
+        setShown(next)
+      }}
+    />
+  )
+}
+
+/** One box per video on POST, with its platforms' logos - on by itself for
+ *  a Postiz key (src/postOneBox.ts), and here for anyone who wants the other
+ *  way, like ticking each platform when a post failed on one. */
+function PostOneBox() {
+  const [on, setOn] = useState(postOneBox)
+  return (
+    <DeviceSwitch
+      label="One box per video on POST"
+      hint="For Postiz: one tap ticks every platform."
+      on={on}
+      onChange={(next) => {
+        setPostOneBox(next)
+        setOn(next)
+      }}
+    />
+  )
+}
+
+/** A choice kept on this device. The whole row is the switch. Blue when on:
+ *  it is picked, which is the brand's job and no state. */
+function DeviceSwitch({ label, hint, on, onChange }: { label: string; hint?: string; on: boolean; onChange: (on: boolean) => void }) {
   return (
     <button
       type="button"
       role="switch"
-      aria-checked={shown}
-      aria-label="Show money on POST"
-      onClick={() => {
-        setPostMoneyShown(!shown)
-        setShown(!shown)
-      }}
+      aria-checked={on}
+      aria-label={label}
+      onClick={() => onChange(!on)}
       className={`${CARD_CLASS} press flex min-h-tap items-center justify-between gap-3 text-left text-base font-semibold text-text transition-colors duration-200 hover:border-edge-lit`}
     >
-      <span>Show money on POST</span>
-      <span className="flex items-center gap-3 text-state-later">
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span>{label}</span>
+        {hint ? <span className="meta font-normal text-state-later">{hint}</span> : null}
+      </span>
+      <span className="flex shrink-0 items-center gap-3 text-state-later">
         <span className="meta font-normal">this device</span>
         <span
           aria-hidden
-          className={`flex h-7 w-12 shrink-0 items-center rounded-full border p-0.5 transition-colors duration-200 ${shown ? 'border-brand/50 bg-brand' : 'border-edge-lit bg-white/[0.05]'}`}
+          className={`flex h-7 w-12 shrink-0 items-center rounded-full border p-0.5 transition-colors duration-200 ${on ? 'border-brand/50 bg-brand' : 'border-edge-lit bg-white/[0.05]'}`}
         >
           <span
-            className={`size-[1.375rem] rounded-full transition-[transform,background-color] duration-300 [transition-timing-function:var(--ease-settle)] ${shown ? 'translate-x-5 bg-ink' : 'translate-x-0 bg-state-later'}`}
+            className={`size-[1.375rem] rounded-full transition-[transform,background-color] duration-300 [transition-timing-function:var(--ease-settle)] ${on ? 'translate-x-5 bg-ink' : 'translate-x-0 bg-state-later'}`}
           />
         </span>
       </span>

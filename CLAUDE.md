@@ -63,6 +63,14 @@ Five tabs:
   each campaign and account pays - and moves the sound button up beside the
   count. It only hides: ticks still earn, and CAMPAIGNS is unchanged. Any new
   amount on POST has to respect it.
+  **With Postiz it is one box per video** ("if there is 2 videos to do, only
+  have 2 buttons and the logos of the platforms it gets posted to"): a box
+  per deliverable with the logos of the accounts it is owed on, one tap ticks
+  all of them and the next takes them down (`VideoBoxes`, `markSlot` /
+  `unmarkSlot` in `posting.ts`). On by itself once a Postiz key is known on
+  the device, and "One box per video on POST" in SETUP overrides it
+  (`src/postOneBox.ts`, per device). No Check all then; bonus-only accounts
+  keep their own boxes. Every tick is still the same `markPosted`.
 - **Batch** (`/batch`, `Batch.tsx`, `src/data/batch.ts`): the days he records
   for in one go, at his request ("it's Monday and I want my batch done by
   Sunday... it says do x amount of vids for each campaign and a little
@@ -344,7 +352,9 @@ accounts, columns are the deliverables owed today (`src/data/posting.ts`).
 Ticking a box records a `video_post`; ticking three platforms for the same
 column records three destinations against the *same* video, so it is earned
 once. A deliverable counts as posted the first time it goes out anywhere, and
-stops counting only when its last destination is removed.
+stops counting only when its last destination is removed. With one box per
+video (Postiz, above) the column is drawn as one box with its logos, and a tap
+ticks every row of it - the same writes, so the same rules.
 
 **He ticks every Post box himself.** Ticking is the moment he earns the money
 on screen, and that is the point of the screen for him. The cutter bridge -
@@ -405,7 +415,8 @@ Run these before declaring anything done.
 - Marking a post is one tap. The box turns green and **stays in place**. Rows
   and boxes must never reorder or disappear under the user's thumb.
 - A campaign owing one post a day across three platforms shows ONE campaign,
-  THREE boxes, and pays rate x 1 - never rate x 3.
+  THREE boxes (one box with three logos, with one box per video), and pays
+  rate x 1 - never rate x 3.
 - Every box can be ticked with nothing filmed in the app, and the day's owed
   count can always be filled by hand.
 - The posted count can never exceed what was actually posted: it counts

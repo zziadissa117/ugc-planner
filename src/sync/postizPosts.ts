@@ -12,6 +12,7 @@
 // server or no sign-in.
 
 import { toAiError } from '../ai/errors'
+import { postizKeyFrom, rememberPostizKey } from '../postOneBox'
 import { getSupabaseClient } from './auth'
 
 /** One video as it went out on one account. */
@@ -96,6 +97,9 @@ export async function loadPostizPosts(range: PostizRange): Promise<PostizPostsAn
   }
   answer.then((found) => {
     if (found?.error) forget()
+    // POST's one box per video turns on by itself for a Postiz key.
+    const saved = found ? postizKeyFrom(found) : null
+    if (saved !== null) rememberPostizKey(saved)
   }, forget)
   return answer
 }

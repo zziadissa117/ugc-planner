@@ -5,6 +5,11 @@
 // three boxes - one campaign, three destinations - not three Inflows and not
 // three payments. Vertus owing four a day on one platform is four boxes.
 //
+// For anyone posting with Postiz, which sends a video everywhere at once, it
+// is one box per video instead, with the logos of where it goes (VideoBoxes,
+// src/postOneBox.ts): Inflow is one box with three logos, and a tap ticks all
+// three through the same writes the three boxes would make.
+//
 // Nothing here is gated on anything having been filmed in the app: he films
 // on his phone, edits elsewhere, and posts things this app never saw. Ticking
 // a box records where a deliverable went and locks in its rate; if there is
@@ -52,12 +57,17 @@ import {
   boardsForToday,
   markAllOwed,
   markPosted,
+  markSlot,
+  nextOpenSlot,
   nextUnfilledCell,
   openOwedCells,
+  owedRows,
+  slotState,
   tallyBoards,
   tickedCells,
   unmarkAllToday,
   unmarkPosted,
+  unmarkSlot,
   type PostingBoard,
   type PostingRow,
 } from '../data/posting'
@@ -66,6 +76,7 @@ import { useData } from '../data/useData'
 import { useLoaded } from '../data/useLoaded'
 import { formatCents, hasOwnPostOrder, inPostOrder, payTerms, resultsTerms, sideIncomeUsdCents, toCadCents } from '../money'
 import { postMoneyShown } from '../postMoney'
+import { postOneBox } from '../postOneBox'
 import { useIsOwner } from '../sync/owner'
 import { loadPostizPosts } from '../sync/postizPosts'
 import { isMuted, playCashRegister, primeCashRegister, setMuted } from '../sound'
@@ -204,6 +215,10 @@ export function Posting({ load = loadPostizPosts }: { load?: typeof loadPostizPo
   // Off in Setup, POST is posts and nothing else: every amount goes, his side
   // income with it. What a tick earns is recorded either way.
   const [showMoney] = useState(postMoneyShown)
+  // One box per video, with its platforms' logos, for anyone posting with
+  // Postiz (src/postOneBox.ts). Read once as the screen opens, so the boxes
+  // never change shape under his thumb.
+  const [oneBox] = useState(postOneBox)
   // What the cutter (or Postiz) has going out today, beside each name. Read
   // only - see LinedUpToday.
   const linedUp = useLinedUpToday(today, loaded, load)
@@ -276,13 +291,42 @@ export function Posting({ load = loadPostizPosts }: { load?: typeof loadPostizPo
     [data, reload, today],
   )
 
+  // A video's box: out on every account it is owed on in one tap, back down
+  // from all of them on the next. A box that is out on some of them is
+  // filled in, never taken down - the tap is to finish it. The till and the
+  // submit reminder as for a single tick; taking it down stays quiet.
+  const toggleSlot = useCallback(
+    async (board: PostingBoard, slot: number) => {
+      const takeDown = slotState(board, slot) === 'done'
+      setBusy(`slot:${board.campaign.id}:${slot}`)
+      if (!takeDown) {
+        playCashRegister()
+        if (board.campaign.needs_submission) setReminder(board.campaign.name)
+      }
+      try {
+        if (takeDown) await unmarkSlot(data, board.campaign.id, slot, today)
+        else await markSlot(data, board.campaign.id, slot, today)
+        await reload()
+      } finally {
+        setBusy(null)
+      }
+    },
+    [data, reload, today],
+  )
+
   const postFromNetwork = useCallback(
     (board: PostingBoard) => {
+      // The same box the list would fill: with one box per video, the next
+      // video on every platform at once.
+      if (oneBox && owedRows(board).length > 0) {
+        void toggleSlot(board, nextOpenSlot(board))
+        return
+      }
       const next = nextUnfilledCell(board)
       if (!next) return
       void toggle(board, next.account, next.slot, null)
     },
-    [toggle],
+    [oneBox, toggle, toggleSlot],
   )
 
   if (!loaded) return null
@@ -435,6 +479,7 @@ export function Posting({ load = loadPostizPosts }: { load?: typeof loadPostizPo
                 <CampaignBoard
                   board={board}
                   showMoney={showMoney}
+                  oneBox={oneBox}
                   made={earnedOnDate(
                     loaded.events.filter((event) => event.campaign_id === board.campaign.id),
                     today,
@@ -443,6 +488,7 @@ export function Posting({ load = loadPostizPosts }: { load?: typeof loadPostizPo
                   owner={owner}
                   linedUp={linedUp}
                   onToggle={(account, slot, post) => void toggle(board, account, slot, post)}
+                  onToggleSlot={(slot) => void toggleSlot(board, slot)}
                   onCheckAll={() => void checkAll(board)}
                   onUncheckAll={() => void uncheckAll(board)}
                 />
@@ -1030,6 +1076,8 @@ interface BoardProps {
   board: PostingBoard
   /** Off in Setup: no amounts anywhere on the board. */
   showMoney: boolean
+  /** One box per video, with its platforms' logos (src/postOneBox.ts). */
+  oneBox: boolean
   /** What this campaign's ticks earned today, off the earnings history. */
   made: number
   busy: string | null
@@ -1039,6 +1087,8 @@ interface BoardProps {
    *  show. */
   linedUp?: LinedUp | null
   onToggle: (account: CampaignAccount, slot: number, post: VideoPost | null) => void
+  /** A tap on a video's box, with one box per video. */
+  onToggleSlot: (slot: number) => void
   onCheckAll: () => void
   onUncheckAll: () => void
 }
@@ -1087,6 +1137,19 @@ function CampaignBoard(props: BoardProps) {
           </Link>
           .
         </p>
+      ) : oneBoxFor(props) ? (
+        <>
+          <VideoBoxes {...props} />
+          {/* A bonus-only account is not in a video's box: never owed, and
+              not always posted to. It keeps its own boxes. */}
+          {rows.some((row) => row.account.bonus_only) ? (
+            <AccountRows
+              {...props}
+              board={{ ...board, rows: rows.filter((row) => row.account.bonus_only) }}
+              rateOf={() => null}
+            />
+          ) : null}
+        </>
       ) : (
         <AccountRows
           {...props}
@@ -1122,7 +1185,8 @@ function BoardGoingOut({ board: { campaign }, linedUp = null, owner = false }: B
 /** Only while there is something for them to do: Check all while more than
  *  one owed box is open, Uncheck all once more than one is ticked. Neither
  *  ticks anything on its own - each is his tap. */
-function BoardActions({ board, busy, onCheckAll, onUncheckAll }: BoardProps) {
+function BoardActions(props: BoardProps) {
+  const { board, busy, onCheckAll, onUncheckAll } = props
   const open = openOwedCells(board).length
   const ticked = tickedCells(board).length
   // Unchecking a whole day is one tap away from a lot of lost green, so the
@@ -1134,6 +1198,9 @@ function BoardActions({ board, busy, onCheckAll, onUncheckAll }: BoardProps) {
     return () => window.clearTimeout(timer)
   }, [armed])
 
+  // With one box per video, the boxes are the buttons - two videos, two
+  // boxes, as he asked - and a tap already reaches every platform.
+  if (oneBoxFor(props)) return null
   if (open <= 1 && ticked <= 1) return null
   return (
     <div className="flex flex-wrap gap-2">
@@ -1256,5 +1323,79 @@ function AccountRows({
         )
       })}
     </ul>
+  )
+}
+
+/** One box per video for this campaign: when it is on, and the campaign has
+ *  an account a video is owed on. */
+function oneBoxFor({ board, oneBox }: BoardProps): boolean {
+  return oneBox && owedRows(board).length > 0
+}
+
+/** One box per video owed today, with the logo of every account it goes out
+ *  on: "if there is 2 videos to do, only have 2 buttons and the logos of the
+ *  platforms it gets posted to." One tap puts it out on all of them, the
+ *  next takes it back down. A logo is green where it is out, so a video
+ *  taken down from one platform still says where it is. */
+function VideoBoxes({ board, busy, onToggleSlot }: BoardProps) {
+  const { campaign, quota, slots } = board
+  const owed = owedRows(board)
+  const where = owed.map((row) => row.account.platform).join(', ')
+  return (
+    <div className="flex flex-wrap gap-2 border-t border-rule pt-4">
+      {Array.from({ length: slots }, (_, slot) => {
+        const state = slotState(board, slot)
+        const done = state === 'done'
+        const saving = busy === `slot:${campaign.id}:${slot}`
+        const first = owed.map((row) => row.cells[slot]?.post ?? null).find((post) => post !== null)
+        return (
+          <button
+            key={slot}
+            type="button"
+            disabled={saving || busy === `all:${campaign.id}`}
+            aria-pressed={done ? true : state === 'part' ? 'mixed' : false}
+            aria-label={`Video ${slot + 1} of ${slots}: ${where}`}
+            onClick={() => onToggleSlot(slot)}
+            className={[
+              'press flex h-12 min-w-12 items-center justify-center gap-2 rounded-xl border px-3',
+              'transition-[background-color,border-color,box-shadow] duration-200 disabled:opacity-60',
+              done
+                ? 'border-state-posted bg-state-posted text-ink shadow-[0_0_18px_-6px_var(--color-state-posted)]'
+                : state === 'part'
+                  ? 'border-state-posted/60 bg-ink/60 hover:border-state-posted'
+                  : // Dashed beyond what is owed, like a box beyond the quota.
+                    slot >= quota
+                    ? 'border-dashed border-edge-lit bg-ink/60 hover:border-state-later'
+                    : 'border-state-later/50 bg-ink/60 hover:border-state-later',
+            ].join(' ')}
+          >
+            {done && first ? (
+              // Keyed on the post, so the tick draws itself once, when it lands.
+              <span key={first.id} className="pop-in draw-check flex">
+                <CheckIcon className="h-6 w-6" strokeWidth={2.5} />
+              </span>
+            ) : null}
+            {owed.map((row) => (
+              <PlatformGlyph
+                key={row.account.id}
+                platform={row.account.platform}
+                className={`h-5 w-5 shrink-0 ${done ? 'text-ink' : row.cells[slot]?.post ? 'text-state-posted' : 'text-state-later'}`}
+              />
+            ))}
+          </button>
+        )
+      })}
+
+      {/* One more than owed, always there: he posts extra. */}
+      <button
+        type="button"
+        disabled={busy !== null}
+        aria-label="Extra video"
+        onClick={() => onToggleSlot(slots)}
+        className="press flex size-12 items-center justify-center rounded-xl border border-dashed border-edge text-state-later transition-colors duration-200 hover:border-edge-lit hover:text-text-dim disabled:opacity-50"
+      >
+        <PlusIcon className="h-5 w-5" />
+      </button>
+    </div>
   )
 }

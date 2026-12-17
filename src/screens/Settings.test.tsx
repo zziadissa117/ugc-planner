@@ -15,6 +15,7 @@ import { DataContext } from '../data/context'
 import { LocalDatabase } from '../data/local/db'
 import { LocalAdapter } from '../data/local/LocalAdapter'
 import { postMoneyShown } from '../postMoney'
+import { postOneBox, rememberPostizKey } from '../postOneBox'
 import { AuthProvider } from '../sync/AuthProvider'
 import { Settings } from './Settings'
 
@@ -81,6 +82,28 @@ describe('money on POST', () => {
     expect(postMoneyShown()).toBe(false)
     await user.click(money)
     expect(postMoneyShown()).toBe(true)
+  })
+})
+
+describe('one box per video on POST', () => {
+  it('is off without a Postiz key, switches, and is remembered', async () => {
+    const user = userEvent.setup()
+    renderSettings()
+    const box = screen.getByRole('switch', { name: 'One box per video on POST' })
+    expect(box).toHaveAttribute('aria-checked', 'false')
+    await user.click(box)
+    expect(box).toHaveAttribute('aria-checked', 'true')
+    expect(postOneBox()).toBe(true)
+  })
+
+  it('is on by itself once a Postiz key is known, and can be turned off', async () => {
+    rememberPostizKey(true)
+    const user = userEvent.setup()
+    renderSettings()
+    const box = screen.getByRole('switch', { name: 'One box per video on POST' })
+    expect(box).toHaveAttribute('aria-checked', 'true')
+    await user.click(box)
+    expect(postOneBox()).toBe(false)
   })
 })
 

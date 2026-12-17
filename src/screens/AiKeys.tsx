@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { AI_PROVIDERS, listKeys, maskKey, removeKey, saveKey, type AiProvider, type SavedKey } from '../ai/keys'
 import { Button, SectionLabel, StateDot } from '../components/ui'
 import { INPUT_CLASS } from '../components/styles'
+import { rememberPostizKey } from '../postOneBox'
 import { useAuth } from '../sync'
 
 type Status =
@@ -74,7 +75,9 @@ function ProviderKey({ id, label, placeholder }: { id: AiProvider; label: string
     let cancelled = false
     void listKeys()
       .then((keys) => {
-        if (!cancelled) setSaved(keys.find((key) => key.provider === id) ?? null)
+        const found = keys.find((key) => key.provider === id) ?? null
+        if (id === 'postiz') rememberPostizKey(found !== null)
+        if (!cancelled) setSaved(found)
       })
       .catch((error: Error) => {
         if (cancelled) return
@@ -90,6 +93,7 @@ function ProviderKey({ id, label, placeholder }: { id: AiProvider; label: string
     setStatus({ kind: 'busy' })
     try {
       const key = await saveKey(id, draft)
+      if (id === 'postiz') rememberPostizKey(true)
       setSaved(key)
       setDraft('')
       setReplacing(false)
@@ -103,6 +107,7 @@ function ProviderKey({ id, label, placeholder }: { id: AiProvider; label: string
     setStatus({ kind: 'busy' })
     try {
       await removeKey(id)
+      if (id === 'postiz') rememberPostizKey(false)
       setSaved(null)
       setStatus({ kind: 'ok', message: 'Key removed.' })
     } catch (error) {

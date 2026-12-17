@@ -329,6 +329,101 @@ export async function unmarkAllToday(
   return removed
 }
 
+// ONE BOX PER VIDEO (src/postOneBox.ts). For people who post with Postiz,
+// which sends a video to every platform at once: a box per deliverable with
+// the logos of where it goes, and one tap ticks it on all of them. Not a
+// second way of recording anything - every tick below is the markPosted or
+// unmarkPosted a tap on one platform's box makes, so a video earns once
+// however many logos its box has, exactly as rule 1 says.
+
+/** The accounts a video's box stands for: every one it is owed on. A
+ *  bonus-only account is never owed and not always posted to, so it keeps
+ *  its own boxes. */
+export function owedRows(board: PostingBoard): PostingRow[] {
+  return board.rows.filter((row) => !row.account.bonus_only)
+}
+
+/** Where one video stands across the accounts it is owed on: out on none of
+ *  them, some (one platform taken back down, or ticked one at a time before),
+ *  or all. */
+export function slotState(board: PostingBoard, slot: number): 'open' | 'part' | 'done' {
+  const rows = owedRows(board)
+  const out = rows.filter((row) => row.cells[slot]?.post).length
+  if (rows.length === 0 || out === 0) return 'open'
+  return out === rows.length ? 'done' : 'part'
+}
+
+/** The box a tap in the neural view fills with one box per video: the first
+ *  video not out everywhere yet, or one more beyond them. */
+export function nextOpenSlot(board: PostingBoard): number {
+  for (let slot = 0; slot < board.slots; slot++) {
+    if (slotState(board, slot) !== 'done') return slot
+  }
+  return board.slots
+}
+
+async function boardOf(data: DataAdapter, campaignId: string, date: string) {
+  const [campaigns, accounts, videos, posts] = await Promise.all([
+    data.listCampaigns(),
+    data.listCampaignAccounts(),
+    data.listVideos(),
+    data.listAllVideoPosts(),
+  ])
+  const campaign = campaigns.find((c) => c.id === campaignId)
+  return campaign ? { board: buildBoard(campaign, accounts, videos, posts, date), videos } : null
+}
+
+/** A tap on a video's box: puts it out on every owed account it is not out
+ *  on yet, one at a time through markPosted. The board is read again after
+ *  each, because the first tick binds the box to its video and the rest must
+ *  land on that same one - followed by the video, not the box: an extra (one
+ *  past the last box) can be drawn in another box once it is out, and the
+ *  rest of its ticks belong to it. Returns how many it ticked. */
+export async function markSlot(
+  data: DataAdapter,
+  campaignId: string,
+  slot: number,
+  date: string = localToday(),
+): Promise<number> {
+  let ticked = 0
+  let at = slot
+  let videoId: string | null = null
+  for (let guard = 0; guard < 100; guard++) {
+    const read = await boardOf(data, campaignId, date)
+    if (!read) break
+    if (videoId !== null) at = read.board.videoIdBySlot.indexOf(videoId)
+    if (at < 0) break
+    const next = owedRows(read.board).find((row) => !row.cells[at]?.post)
+    if (!next) break
+    videoId = await markPosted(data, read.board, next.account, at, read.videos, date)
+    ticked++
+  }
+  return ticked
+}
+
+/** A second tap on a video's box: takes it back down from every owed
+ *  account, through unmarkPosted - each appends its reversal rather than
+ *  erasing anything. Returns how many. */
+export async function unmarkSlot(
+  data: DataAdapter,
+  campaignId: string,
+  slot: number,
+  date: string = localToday(),
+): Promise<number> {
+  let removed = 0
+  for (let guard = 0; guard < 100; guard++) {
+    const read = await boardOf(data, campaignId, date)
+    if (!read) break
+    const next = owedRows(read.board)
+      .map((row) => ({ account: row.account, post: row.cells[slot]?.post ?? null }))
+      .find((cell) => cell.post !== null)
+    if (!next?.post) break
+    await unmarkPosted(data, next.account, next.post)
+    removed++
+  }
+  return removed
+}
+
 /** Records that this deliverable went out on this platform.
  *
  *  Binds the slot to a deliverable if it has none yet - reusing stock where
@@ -348,7 +443,7 @@ export async function markPosted(
   /** When it went out, when that is known and not now (the cutter's post
    *  from last night, ticked this morning, belongs to last night). */
   postedAt: string | null = null,
-): Promise<void> {
+): Promise<string> {
   let videoId = board.videoIdBySlot[slot] ?? null
 
   if (videoId === null) {
@@ -389,6 +484,7 @@ export async function markPosted(
   if (current !== null && current.phase !== 'posted') {
     await data.markVideoPosted(videoId, { session: 'post' })
   }
+  return videoId
 }
 
 /** Takes a post back off a platform.

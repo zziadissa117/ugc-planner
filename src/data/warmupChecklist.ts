@@ -7,7 +7,8 @@
 // them." So no account is ever put on the list for him: he picks which
 // Instagram, TikTok and Facebook accounts are on it, and picks again whenever
 // he likes. Every one of them gets the same dated steps, counted from the day
-// it was picked: set up on day 1, a scroll session on days 1 and 2 (his own numbers:
+// it was picked: set up on day 1 - added to Postiz as early as it can be
+// ("ADD ACCOUNTS TO POSTIZ ASAP") - a scroll session on days 1 and 2 (his own numbers:
 // 15 to 30 minutes), a warm-up post on day 3, then the first brand video once
 // the account is ready, a look at whether the first videos are being shown,
 // and a verdict on day 14.
@@ -55,6 +56,7 @@ export const WARMUP_DAYS = 14
 
 export type WarmupStepKey =
   | 'page'
+  | 'postiz'
   | 'profile'
   | 'creator'
   | 'status'
@@ -190,6 +192,35 @@ const PROFILE: WarmupStep = {
   ],
 }
 
+/** Connecting the account to Postiz, as early as it can be done: "ADD
+ *  ACCOUNTS TO POSTIZ ASAP". So it is first on TikTok, right after the Page
+ *  on Facebook, and right after the switch to creator on Instagram, because
+ *  Postiz needs a professional Instagram account. The clicks are Postiz's
+ *  own help (docs.postiz.com, "Connect a channel" and "Instagram"), read on
+ *  2026-12-17: Calendar, Add Channel in the left sidebar, pick the platform,
+ *  approve it there, and on Facebook pick the Page - a channel is not usable
+ *  until that is done. It is one tick like the others and gates nothing. */
+function postizStep(platform: 'Instagram' | 'TikTok' | 'Facebook'): WarmupStep {
+  const hints = {
+    Instagram: 'Right after the switch to creator: Postiz needs a professional account.',
+    TikTok: 'Do it today, the day the account is made.',
+    Facebook: 'Do it today, as soon as the Page is made.',
+  }
+  return {
+    key: 'postiz',
+    day: 1,
+    label: 'Add it to Postiz ASAP',
+    hint: hints[platform],
+    how: [
+      'In Postiz, open Calendar and click Add Channel in the left sidebar.',
+      platform === 'Facebook' ? 'Pick Facebook and log in.' : `Pick ${platform} and log in to this account.`,
+      'Approve Postiz on the screen that opens.',
+      ...(platform === 'Facebook' ? ["Pick this campaign's Page and finish: it can't post until you do."] : []),
+      'Check it is the right account, then tick this.',
+    ],
+  }
+}
+
 const STEPS: Readonly<Record<string, readonly WarmupStep[]>> = {
   Instagram: [
     PROFILE,
@@ -208,6 +239,7 @@ const STEPS: Readonly<Record<string, readonly WarmupStep[]>> = {
         'Skip anything optional. A private account turns public.',
       ],
     },
+    postizStep('Instagram'),
     {
       key: 'status',
       day: 1,
@@ -238,6 +270,7 @@ const STEPS: Readonly<Record<string, readonly WarmupStep[]>> = {
     VERDICT,
   ],
   TikTok: [
+    postizStep('TikTok'),
     {
       ...PROFILE,
       how: [...(PROFILE.how ?? []), "Leave it a personal account: that is TikTok's creator account. Business limits your sounds."],
@@ -277,6 +310,7 @@ const STEPS: Readonly<Record<string, readonly WarmupStep[]>> = {
       hint: 'Facebook allows one personal account. Each campaign gets its own Page under yours.',
       how: ['In the Facebook app, open the menu and tap Pages.', 'Tap Create.', 'Type the Page name and pick a category.', 'Tap Create again.'],
     },
+    postizStep('Facebook'),
     PROFILE,
     {
       key: 'status',

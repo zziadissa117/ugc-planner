@@ -69,6 +69,7 @@ describe('the steps', () => {
     expect(stepsFor('Instagram').map((s) => s.key)).toEqual([
       'profile',
       'creator',
+      'postiz',
       'status',
       'countries',
       'session_1',
@@ -80,6 +81,7 @@ describe('the steps', () => {
       'verdict',
     ])
     expect(stepsFor('TikTok').map((s) => s.key)).toEqual([
+      'postiz',
       'profile',
       'status',
       'region',
@@ -99,6 +101,22 @@ describe('the steps', () => {
   it('puts the sessions on days 1 and 2, the warm-up post on day 3 and the verdict on day 14', () => {
     const days = Object.fromEntries(stepsFor('Instagram').map((s) => [s.key, s.day]))
     expect(days).toMatchObject({ session_1: 1, session_2: 2, warm_post_1: 3, warm_check_1: 4, verdict: 14 })
+  })
+
+  it('adds the account to Postiz on day 1, as early as each platform allows', () => {
+    const keys = (platform: string) => stepsFor(platform).map((s) => s.key)
+    // TikTok first; Facebook once the Page exists; Instagram once it is a
+    // creator account, because Postiz needs a professional one.
+    expect(keys('TikTok')[0]).toBe('postiz')
+    expect(keys('Facebook').slice(0, 2)).toEqual(['page', 'postiz'])
+    expect(keys('Instagram').indexOf('postiz')).toBe(keys('Instagram').indexOf('creator') + 1)
+    for (const platform of ['Instagram', 'TikTok', 'Facebook']) {
+      const step = stepsFor(platform).find((s) => s.key === 'postiz')
+      expect(step).toMatchObject({ day: 1, label: 'Add it to Postiz ASAP' })
+      expect(step?.optional).toBeUndefined()
+      expect(step?.how?.[0]).toMatch(/Add Channel/)
+    }
+    expect(stepsFor('Facebook').find((s) => s.key === 'postiz')?.how?.join(' ')).toMatch(/Page/)
   })
 
   it('says how to switch to a creator account, on Instagram only', () => {
@@ -160,6 +178,7 @@ describe('what is waiting today', () => {
     expect(stateOf(warming[0])).toEqual({
       profile: 'due',
       creator: 'due',
+      postiz: 'due',
       status: 'due',
       countries: 'optional',
       session_1: 'due',
@@ -170,8 +189,8 @@ describe('what is waiting today', () => {
       shown: 'later',
       verdict: 'later',
     })
-    expect(warming[0].toDo).toBe(4)
-    expect(warmupToDo(warming)).toBe(4)
+    expect(warming[0].toDo).toBe(5)
+    expect(warmupToDo(warming)).toBe(5)
   })
 
   it('marks a step late once its day has passed, and takes a ticked one off the count', () => {
@@ -183,8 +202,8 @@ describe('what is waiting today', () => {
       posts: [],
       today: '2026-12-02',
     })
-    expect(stateOf(warming[0])).toMatchObject({ profile: 'done', status: 'late', region: 'late', session_1: 'done', session_2: 'due' })
-    expect(warming[0].toDo).toBe(3)
+    expect(stateOf(warming[0])).toMatchObject({ profile: 'done', postiz: 'late', status: 'late', region: 'late', session_1: 'done', session_2: 'due' })
+    expect(warming[0].toDo).toBe(4)
   })
 
   it('goes by the latest mark, so an un-tick opens the step again', () => {
@@ -303,7 +322,7 @@ describe('which accounts are on the list', () => {
       today: '2026-12-01',
     })
     expect(ids(warming)).toEqual(['old'])
-    expect(warming[0]).toMatchObject({ day: 1, toDo: 4 })
+    expect(warming[0]).toMatchObject({ day: 1, toDo: 5 })
     expect(choices.map((c) => c.picked)).toEqual([false, true])
   })
 
@@ -394,11 +413,11 @@ describe('in the store', () => {
     await chooseWarmup(adapter, none.choices, new Set([accountId]))
     const one = await load()
     expect(one.warming).toHaveLength(1)
-    expect(one.warming[0]).toMatchObject({ day: 1, toDo: 4 })
+    expect(one.warming[0]).toMatchObject({ day: 1, toDo: 5 })
     expect(await queued()).toHaveLength(1)
 
     await adapter.markWarmupStep({ account_id: accountId, step: 'session_1', done: true })
-    expect((await load()).warming[0].toDo).toBe(3)
+    expect((await load()).warming[0].toDo).toBe(4)
 
     await chooseWarmup(adapter, (await load()).choices, new Set([second.id]))
     expect((await load()).warming.map((r) => r.account.id)).toEqual([second.id])
@@ -406,7 +425,7 @@ describe('in the store', () => {
     // What was ticked on it is still there when it comes back.
     await chooseWarmup(adapter, (await load()).choices, new Set([accountId, second.id]))
     const back = (await load()).warming.find((r) => r.account.id === accountId)
-    expect(back?.toDo).toBe(3)
+    expect(back?.toDo).toBe(4)
 
     const before = (await adapter.listWarmupMarks()).length
     await chooseWarmup(adapter, (await load()).choices, new Set([accountId, second.id]))

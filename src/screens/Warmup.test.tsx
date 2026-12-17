@@ -98,7 +98,7 @@ describe('choosing the accounts', () => {
 
     await user.click(pickBox('TikTok @pump.two'))
     await user.click(screen.getByRole('button', { name: 'Warm up 1 account' }))
-    expect(await screen.findByRole('heading', { name: '4 to do today' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '5 to do today' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'TikTok @pump.two' })).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Instagram @pump.daily' })).not.toBeInTheDocument()
   })
@@ -109,9 +109,9 @@ describe('choosing the accounts', () => {
     await add('TikTok', 'pump.two')
     await addOnly('Facebook', 'pump.page')
     renderScreen()
-    await screen.findByRole('heading', { name: '8 to do today' })
+    await screen.findByRole('heading', { name: '10 to do today' })
     await user.click(step('Instagram @pump.daily', 'Fill in the profile'))
-    await screen.findByRole('heading', { name: '7 to do today' })
+    await screen.findByRole('heading', { name: '9 to do today' })
 
     await user.click(screen.getByRole('button', { name: 'Choose accounts' }))
     const sheet = within(screen.getByRole('dialog', { name: 'Choose accounts' }))
@@ -130,18 +130,18 @@ describe('choosing the accounts', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Instagram @pump.daily' }))
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(screen.getByRole('group', { name: 'Instagram @pump.daily' })).toBeInTheDocument())
-    expect(card('Instagram @pump.daily').getByText('3 to do')).toBeInTheDocument()
+    expect(card('Instagram @pump.daily').getByText('4 to do')).toBeInTheDocument()
   })
 
   it('changes nothing when the sheet is closed without saving', async () => {
     const user = userEvent.setup()
     await add('Instagram', 'pump.daily')
     renderScreen()
-    await screen.findByRole('heading', { name: '4 to do today' })
+    await screen.findByRole('heading', { name: '5 to do today' })
     await user.click(screen.getByRole('button', { name: 'Choose accounts' }))
     await user.click(screen.getByRole('checkbox', { name: 'Instagram @pump.daily' }))
     await user.click(screen.getByRole('button', { name: 'Close' }))
-    expect(screen.getByRole('heading', { name: '4 to do today' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '5 to do today' })).toBeInTheDocument()
     expect(await adapter.listWarmupMarks()).toHaveLength(1)
   })
 
@@ -149,14 +149,14 @@ describe('choosing the accounts', () => {
     const user = userEvent.setup()
     await add('Instagram', 'pump.daily')
     renderScreen()
-    await screen.findByRole('heading', { name: '4 to do today' })
+    await screen.findByRole('heading', { name: '5 to do today' })
     await user.click(step('Instagram @pump.daily', 'Judge the account'))
     expect(await screen.findByRole('heading', { name: 'Choose accounts' })).toBeInTheDocument()
     expect(screen.getByText('Warm-up finished')).toBeInTheDocument()
 
     await user.click(pickBox('Instagram @pump.daily'))
     await user.click(screen.getByRole('button', { name: 'Warm up 1 account' }))
-    expect(await screen.findByRole('heading', { name: '4 to do today' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '5 to do today' })).toBeInTheDocument()
   })
 })
 
@@ -164,12 +164,13 @@ describe('a picked account', () => {
   it('opens on day 1 with its setup and first session waiting, the country step optional', async () => {
     await add('Instagram', '@pump.daily')
     renderScreen()
-    expect(await screen.findByRole('heading', { name: '4 to do today' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '5 to do today' })).toBeInTheDocument()
     const ig = card('Instagram @pump.daily')
     expect(ig.getByText('Pumpfun · Day 1')).toBeInTheDocument()
     expect(ig.getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'))).toEqual([
       'Fill in the profile',
       'Switch to a creator account',
+      'Add it to Postiz ASAP',
       'Check Account Status is clean',
       'Restrict countries',
       'Scroll session 1',
@@ -180,7 +181,7 @@ describe('a picked account', () => {
       'Judge the account',
     ])
     expect(ig.getByText('Optional')).toBeInTheDocument()
-    expect(ig.getAllByText('Today')).toHaveLength(4)
+    expect(ig.getAllByText('Today')).toHaveLength(5)
     expect(ig.getByText('Day 14')).toBeInTheDocument()
     // Every step is one line until its name is tapped.
     expect(ig.queryByText('Profile > Menu > Account Status')).not.toBeInTheDocument()
@@ -190,11 +191,16 @@ describe('a picked account', () => {
     const user = userEvent.setup()
     await add('Instagram', 'pump.daily')
     renderScreen()
-    await screen.findByRole('heading', { name: '4 to do today' })
+    await screen.findByRole('heading', { name: '5 to do today' })
     await user.click(about('Instagram @pump.daily', 'Check Account Status is clean'))
     expect(screen.getByText('Profile > Menu > Account Status')).toBeInTheDocument()
     // Opening it ticks nothing.
     expect(step('Instagram @pump.daily', 'Check Account Status is clean')).not.toBeChecked()
+
+    await user.click(about('Instagram @pump.daily', 'Add it to Postiz ASAP'))
+    expect(screen.getByText('In Postiz, open Calendar and click Add Channel in the left sidebar.')).toBeInTheDocument()
+    expect(screen.getByText('Pick Instagram and log in to this account.')).toBeInTheDocument()
+    expect(step('Instagram @pump.daily', 'Add it to Postiz ASAP')).not.toBeChecked()
 
     await user.click(about('Instagram @pump.daily', 'Judge the account'))
     expect(screen.getByText('Count how many of its videos cleared 1,000 views. One video is not a verdict.')).toBeInTheDocument()
@@ -205,18 +211,18 @@ describe('a picked account', () => {
     const user = userEvent.setup()
     const account = await add('Instagram', 'pump.daily')
     renderScreen()
-    await screen.findByRole('heading', { name: '4 to do today' })
+    await screen.findByRole('heading', { name: '5 to do today' })
     const order = () => card('Instagram @pump.daily').getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'))
     const before = order()
 
     await user.click(step('Instagram @pump.daily', 'Scroll session 1'))
-    expect(await screen.findByRole('heading', { name: '3 to do today' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '4 to do today' })).toBeInTheDocument()
     expect(step('Instagram @pump.daily', 'Scroll session 1')).toBeChecked()
     expect(order()).toEqual(before)
     expect((await ticks()).map((m) => [m.account_id, m.step, m.done])).toEqual([[account.id, 'session_1', true]])
 
     await user.click(step('Instagram @pump.daily', 'Scroll session 1'))
-    expect(await screen.findByRole('heading', { name: '4 to do today' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '5 to do today' })).toBeInTheDocument()
     expect(step('Instagram @pump.daily', 'Scroll session 1')).not.toBeChecked()
     expect(await ticks()).toHaveLength(2)
   })
@@ -225,8 +231,8 @@ describe('a picked account', () => {
     const user = userEvent.setup()
     await add('TikTok', 'pump.daily')
     renderScreen()
-    await screen.findByRole('heading', { name: '4 to do today' })
-    for (const label of ['Fill in the profile', 'Run Account check', 'Check the account region', 'Scroll session 1']) {
+    await screen.findByRole('heading', { name: '5 to do today' })
+    for (const label of ['Add it to Postiz ASAP', 'Fill in the profile', 'Run Account check', 'Check the account region', 'Scroll session 1']) {
       await user.click(step('TikTok @pump.daily', label))
     }
     expect(await screen.findByRole('heading', { name: 'Up to date' })).toBeInTheDocument()
@@ -237,7 +243,7 @@ describe('a picked account', () => {
     const user = userEvent.setup()
     await add('Instagram', 'pump.daily')
     renderScreen()
-    await screen.findByRole('heading', { name: '4 to do today' })
+    await screen.findByRole('heading', { name: '5 to do today' })
     expect(screen.queryByText(/India/)).not.toBeInTheDocument()
     await user.click(about('Instagram @pump.daily', 'Restrict countries'))
     expect(screen.getByText('India, Indonesia, Brazil, Turkey, Mexico, Philippines')).toBeInTheDocument()
@@ -247,7 +253,7 @@ describe('a picked account', () => {
     const user = userEvent.setup()
     await add('Instagram', 'pump.daily')
     renderScreen()
-    await screen.findByRole('heading', { name: '4 to do today' })
+    await screen.findByRole('heading', { name: '5 to do today' })
     await user.click(about('Instagram @pump.daily', 'Scroll session 1'))
     await user.click(card('Instagram @pump.daily').getByRole('button', { name: 'Start a 15 minute timer' }))
     await waitFor(() => expect(readTimers().find((t) => t.kind === 'warmup')?.minutes).toBe(15))
@@ -257,13 +263,13 @@ describe('a picked account', () => {
     await add('Instagram', null)
     await add('TikTok', 'pump.daily')
     renderScreen()
-    expect(await screen.findByRole('heading', { name: '8 to do today' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '10 to do today' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Instagram not saved yet' })).toBeInTheDocument()
     expect(screen.getByText('2 accounts')).toBeInTheDocument()
     // Only the first one with something waiting is open; the next is a tap away.
-    expect(card('Instagram not saved yet').getAllByRole('checkbox')).toHaveLength(10)
+    expect(card('Instagram not saved yet').getAllByRole('checkbox')).toHaveLength(11)
     expect(card('TikTok @pump.daily').queryAllByRole('checkbox')).toHaveLength(0)
-    expect(card('TikTok @pump.daily').getByText('4 to do')).toBeInTheDocument()
+    expect(card('TikTok @pump.daily').getByText('5 to do')).toBeInTheDocument()
   })
 })
 
@@ -272,7 +278,7 @@ describe('the warm-up post', () => {
     const user = userEvent.setup()
     await add('Instagram', 'pump.daily')
     renderScreen()
-    await screen.findByRole('heading', { name: '4 to do today' })
+    await screen.findByRole('heading', { name: '5 to do today' })
     const name = 'Instagram @pump.daily'
     expect(card(name).getByText('Did the warm-up post do well?')).toBeInTheDocument()
     expect(card(name).getAllByText('When ready')).toHaveLength(2)
@@ -300,7 +306,7 @@ describe('how to do a step', () => {
     const user = userEvent.setup()
     await add('Instagram', 'pump.daily')
     renderScreen()
-    await screen.findByRole('heading', { name: '4 to do today' })
+    await screen.findByRole('heading', { name: '5 to do today' })
     await user.click(about('Instagram @pump.daily', 'Switch to a creator account'))
     const how = within(screen.getByRole('list', { name: 'How to: Switch to a creator account' }))
     expect(how.getByText('Tap Switch to professional account.')).toBeInTheDocument()
@@ -337,13 +343,13 @@ describe("TODAY's warm-up card", () => {
   it('says how many steps are waiting', async () => {
     await add('Instagram', 'pump.daily')
     const card = await renderCard()
-    expect(card.getByText('4 to do today')).toBeInTheDocument()
+    expect(card.getByText('5 to do today')).toBeInTheDocument()
     expect(card.getByText('1 account')).toBeInTheDocument()
   })
 
   it('reads "Up to date" once today is done', async () => {
     const account = await add('TikTok', 'pump.daily')
-    for (const key of ['profile', 'status', 'region', 'session_1'] as const) {
+    for (const key of ['postiz', 'profile', 'status', 'region', 'session_1'] as const) {
       await adapter.markWarmupStep({ account_id: account.id, step: key, done: true })
     }
     expect((await renderCard()).getByText('Up to date')).toBeInTheDocument()

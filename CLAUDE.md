@@ -87,8 +87,9 @@ Five tabs:
   after that; what was ticked on an account he drops is kept, and a finished
   one can be picked again. A campaign's Accounts also link here ("Warm up an
   account"). Counted from the day the
-  account was picked: set up on day 1 (profile, status screen clean, countries
-  only if the brief checks them), a 15-30 minute scroll session on days 1 and
+  account was picked: set up on day 1 (profile, added to Postiz as early as
+  the platform allows - "ADD ACCOUNTS TO POSTIZ ASAP" - status screen clean,
+  countries only if the brief checks them), a 15-30 minute scroll session on days 1 and
   2, a warm-up post on day 3, the first brand video once the account is ready,
   "are the first videos being shown" two days after that, and a verdict on day
   14. The warm-up post is his ("on day 3 do a warm up post, if it performs

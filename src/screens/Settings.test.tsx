@@ -14,6 +14,7 @@ import type { DataAdapter } from '../data'
 import { DataContext } from '../data/context'
 import { LocalDatabase } from '../data/local/db'
 import { LocalAdapter } from '../data/local/LocalAdapter'
+import { postMoneyShown } from '../postMoney'
 import { AuthProvider } from '../sync/AuthProvider'
 import { Settings } from './Settings'
 
@@ -68,6 +69,20 @@ function renderSettings(path = '/settings') {
     </DataContext.Provider>,
   )
 }
+
+describe('money on POST', () => {
+  it('is one switch, on to begin with, and remembered', async () => {
+    const user = userEvent.setup()
+    renderSettings()
+    const money = screen.getByRole('switch', { name: 'Show money on POST' })
+    expect(money).toHaveAttribute('aria-checked', 'true')
+    await user.click(money)
+    expect(money).toHaveAttribute('aria-checked', 'false')
+    expect(postMoneyShown()).toBe(false)
+    await user.click(money)
+    expect(postMoneyShown()).toBe(true)
+  })
+})
 
 describe('the account section', () => {
   it('renders nothing when Supabase is not configured', async () => {

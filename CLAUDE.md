@@ -57,6 +57,12 @@ Five tabs:
   Postiz) has going out for it today and when - "1 posted · 9:04 am",
   "1 scheduled · 6:00 pm" (`LinedUpToday.tsx`, `videosByCampaign` in
   `goingOut.ts`). Read only, beside the name, never on a box.
+  **Money here is optional**, at his request: "Show money on POST" in SETUP
+  (`src/postMoney.ts`, on unless turned off, kept per device like the sound)
+  takes every amount off the tab - Made today, the side income under it, what
+  each campaign and account pays - and moves the sound button up beside the
+  count. It only hides: ticks still earn, and CAMPAIGNS is unchanged. Any new
+  amount on POST has to respect it.
 - **Batch** (`/batch`, `Batch.tsx`, `src/data/batch.ts`): the days he records
   for in one go, at his request ("it's Monday and I want my batch done by
   Sunday... it says do x amount of vids for each campaign and a little

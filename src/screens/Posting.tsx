@@ -21,7 +21,7 @@
 // day's score holds still in a column on the left while the campaigns scroll
 // beside it; narrower, the score sits on top.
 
-import { useCallback, useEffect, useId, useMemo, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 
@@ -65,6 +65,7 @@ import { ensureTodaysQuota } from '../data/today'
 import { useData } from '../data/useData'
 import { useLoaded } from '../data/useLoaded'
 import { formatCents, hasOwnPostOrder, inPostOrder, payTerms, resultsTerms, sideIncomeUsdCents, toCadCents } from '../money'
+import { postMoneyShown } from '../postMoney'
 import { useIsOwner } from '../sync/owner'
 import { loadPostizPosts } from '../sync/postizPosts'
 import { isMuted, playCashRegister, primeCashRegister, setMuted } from '../sound'
@@ -200,6 +201,9 @@ export function Posting({ load = loadPostizPosts }: { load?: typeof loadPostizPo
   // converted to USD at the app's fixed rate.
   const earned = loaded === null ? 0 : earnedOnDate(loaded.events, today) + sideIncomeUsdCents(loaded.side)
   const owner = useIsOwner()
+  // Off in Setup, POST is posts and nothing else: every amount goes, his side
+  // income with it. What a tick earns is recorded either way.
+  const [showMoney] = useState(postMoneyShown)
   // What the cutter (or Postiz) has going out today, beside each name. Read
   // only - see LinedUpToday.
   const linedUp = useLinedUpToday(today, loaded, load)
@@ -323,7 +327,7 @@ export function Posting({ load = loadPostizPosts }: { load?: typeof loadPostizPo
           <div className="pointer-events-auto">{toggleButton}</div>
           <div className="pointer-events-auto flex flex-col items-end gap-3">
             <PostsDone posted={tally.posted} owed={tally.owed} compact />
-            <MadeToday cents={earned} compact />
+            {showMoney ? <MadeToday cents={earned} compact /> : null}
           </div>
         </div>
         <SubmitReminder campaign={reminder} onDone={() => setReminder(null)} />
@@ -395,26 +399,32 @@ export function Posting({ load = loadPostizPosts }: { load?: typeof loadPostizPo
           on the right. Narrower, it sits on top. */}
       <div className="flex flex-col gap-6 wide:grid wide:grid-cols-[20rem_minmax(0,1fr)] wide:items-start wide:gap-x-12">
         {/* The score: posts first, money after it. Side income is his alone. */}
-        {boards.length > 0 || owner ? (
+        {boards.length > 0 || (owner && showMoney) ? (
           <Card className="flex flex-col gap-5 pt-5 wide:sticky wide:top-20">
-            {boards.length > 0 ? <PostsDone posted={tally.posted} owed={tally.owed} /> : null}
-            <div className={`flex flex-col gap-3 ${boards.length > 0 ? 'border-t border-rule pt-4' : ''}`}>
-              <MadeToday cents={earned} />
-              {owner ? (
-                <SideIncomeToday
-                  entries={loaded.side}
-                  onAdd={async (entry) => {
-                    playCashRegister()
-                    await data.addSideIncome({ ...entry, earned_on: today })
-                    await reload()
-                  }}
-                  onDelete={async (id) => {
-                    await data.deleteSideIncome(id)
-                    await reload()
-                  }}
-                />
-              ) : null}
-            </div>
+            {boards.length > 0 ? (
+              // The sound button lives on the money's line; without one it
+              // moves up here, because the till still rings on a tick.
+              <PostsDone posted={tally.posted} owed={tally.owed} aside={showMoney ? null : <SoundButton />} />
+            ) : null}
+            {showMoney ? (
+              <div className={`flex flex-col gap-3 ${boards.length > 0 ? 'border-t border-rule pt-4' : ''}`}>
+                <MadeToday cents={earned} />
+                {owner ? (
+                  <SideIncomeToday
+                    entries={loaded.side}
+                    onAdd={async (entry) => {
+                      playCashRegister()
+                      await data.addSideIncome({ ...entry, earned_on: today })
+                      await reload()
+                    }}
+                    onDelete={async (id) => {
+                      await data.deleteSideIncome(id)
+                      await reload()
+                    }}
+                  />
+                ) : null}
+              </div>
+            ) : null}
           </Card>
         ) : null}
 
@@ -424,6 +434,7 @@ export function Posting({ load = loadPostizPosts }: { load?: typeof loadPostizPo
               <div key={board.campaign.id} className="settle-in" style={{ '--i': index } as CSSProperties}>
                 <CampaignBoard
                   board={board}
+                  showMoney={showMoney}
                   made={earnedOnDate(
                     loaded.events.filter((event) => event.campaign_id === board.campaign.id),
                     today,
@@ -570,7 +581,18 @@ function SubmitReminder({ campaign, onDone }: { campaign: string | null; onDone:
  *  owed. "Post is about completing posts" - so this is the big number, and it
  *  turns green only once the day is actually filled, the same posted state
  *  the boxes use. Under it, one segment per deliverable owed. */
-function PostsDone({ posted, owed, compact = false }: { posted: number; owed: number; compact?: boolean }) {
+function PostsDone({
+  posted,
+  owed,
+  compact = false,
+  aside = null,
+}: {
+  posted: number
+  owed: number
+  compact?: boolean
+  /** A control at the end of the caption's line. */
+  aside?: ReactNode
+}) {
   const done = owed > 0 && posted >= owed
   const rises = useRises(posted)
   const figure = (
@@ -592,13 +614,16 @@ function PostsDone({ posted, owed, compact = false }: { posted: number; owed: nu
   }
 
   return (
-    // A live region, so a screen reader hears the count move as he ticks.
-    <div role="status" aria-label={`${posted} of ${owed} posts done today`} className="flex flex-col gap-3">
-      <p className="kicker">Posts done today</p>
-      <p className="numeric font-bold leading-none" style={{ fontSize: 'clamp(3.25rem, 17vw, 4.5rem)' }}>
-        {figure}
-      </p>
-      {owed > 0 ? <DayBar posted={posted} owed={owed} done={done} /> : null}
+    <div className="relative">
+      {/* A live region, so a screen reader hears the count move as he ticks. */}
+      <div role="status" aria-label={`${posted} of ${owed} posts done today`} className="flex flex-col gap-3">
+        <p className="kicker">Posts done today</p>
+        <p className="numeric font-bold leading-none" style={{ fontSize: 'clamp(3.25rem, 17vw, 4.5rem)' }}>
+          {figure}
+        </p>
+        {owed > 0 ? <DayBar posted={posted} owed={owed} done={done} /> : null}
+      </div>
+      {aside ? <div className="absolute -top-3 right-0">{aside}</div> : null}
     </div>
   )
 }
@@ -643,7 +668,6 @@ function DayBar({ posted, owed, done }: { posted: number; owed: number; done: bo
  *  what the work pays: it is answered from rate snapshots on deliverables
  *  that actually went out, plus his side income for the day. */
 function MadeToday({ cents, compact = false }: { cents: number; compact?: boolean }) {
-  const [muted, setMutedState] = useState(() => isMuted())
   // The figure rides a spring toward the new total - the same physics as
   // every other movement in the app, run live because it has to be read at
   // every step. Taking a post back down is not an event worth animating, so
@@ -682,20 +706,28 @@ function MadeToday({ cents, compact = false }: { cents: number; compact?: boolea
         </span>
         {shown > 0 ? <span className="numeric meta text-state-later">~{formatCents(toCadCents(shown))} CAD</span> : null}
       </p>
-      <button
-        type="button"
-        onClick={() => {
-          const next = !muted
-          setMuted(next)
-          setMutedState(next)
-        }}
-        aria-label={muted ? 'Turn the sound on' : 'Turn the sound off'}
-        aria-pressed={muted}
-        className={`${ICON_BUTTON} size-11 hover:bg-white/[0.05]`}
-      >
-        {muted ? <MutedIcon className="h-5 w-5" /> : <SoundIcon className="h-5 w-5" />}
-      </button>
+      <SoundButton />
     </div>
+  )
+}
+
+/** The till, on or off. */
+function SoundButton() {
+  const [muted, setMutedState] = useState(() => isMuted())
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        const next = !muted
+        setMuted(next)
+        setMutedState(next)
+      }}
+      aria-label={muted ? 'Turn the sound on' : 'Turn the sound off'}
+      aria-pressed={muted}
+      className={`${ICON_BUTTON} size-11 hover:bg-white/[0.05]`}
+    >
+      {muted ? <MutedIcon className="h-5 w-5" /> : <SoundIcon className="h-5 w-5" />}
+    </button>
   )
 }
 
@@ -996,6 +1028,8 @@ function NeuralView({
 
 interface BoardProps {
   board: PostingBoard
+  /** Off in Setup: no amounts anywhere on the board. */
+  showMoney: boolean
   /** What this campaign's ticks earned today, off the earnings history. */
   made: number
   busy: string | null
@@ -1013,7 +1047,7 @@ interface BoardProps {
  *  of what it pays and made, and its boxes - one per account and deliverable
  *  owed today. */
 function CampaignBoard(props: BoardProps) {
-  const { board, made } = props
+  const { board, made, showMoney } = props
   const { campaign, rows, quota, doneToday } = board
   const filled = doneToday >= quota && quota > 0
   const headingId = useId()
@@ -1025,7 +1059,7 @@ function CampaignBoard(props: BoardProps) {
   )
   // The deal in a few words - "$35.00 a post", "$2.00 CPM", "10% of GMV",
   // "$1500.00 a month".
-  const money = [
+  const money = !showMoney ? [] : [
     perPlatform && !isRetainer(campaign) ? ['paid per platform', resultsTerms(campaign)].filter(Boolean).join(' + ') : payTerms(campaign),
     made > 0 ? `${formatCents(made)} made` : null,
   ].filter((part): part is string => part !== null)
@@ -1056,7 +1090,7 @@ function CampaignBoard(props: BoardProps) {
       ) : (
         <AccountRows
           {...props}
-          rateOf={(row) => (perPlatform && !row.account.bonus_only ? payForAccount(campaign, row.account) : null)}
+          rateOf={(row) => (showMoney && perPlatform && !row.account.bonus_only ? payForAccount(campaign, row.account) : null)}
         />
       )}
     </Card>

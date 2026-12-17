@@ -7,6 +7,7 @@ import { SignInForm } from '../components/SignInForm'
 import { CARD_CLASS, INPUT_CLASS } from '../components/styles'
 import { EXPORT_REMINDER_DAYS } from '../data'
 import { useData } from '../data/useData'
+import { postMoneyShown, setPostMoneyShown } from '../postMoney'
 import { MAX_ATTEMPTS, useAuth } from '../sync'
 import { AiKeys, PostizKey } from './AiKeys'
 import { InviteLinks } from './InviteLinks'
@@ -105,6 +106,8 @@ export function Settings() {
           </span>
         </Link>
 
+        <PostMoney />
+
         <Disclosure summary="Backup" trailing="Export / import">
           <div className="flex flex-col gap-3 pt-1">
             <div className="grid grid-cols-2 gap-3 sm:max-w-md">
@@ -137,6 +140,38 @@ export function Settings() {
         </Disclosure>
       </div>
     </section>
+  )
+}
+
+/** Money on POST, on or off. The whole row is the switch. Blue when on: it is
+ *  picked, which is the brand's job and no state. */
+function PostMoney() {
+  const [shown, setShown] = useState(postMoneyShown)
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={shown}
+      aria-label="Show money on POST"
+      onClick={() => {
+        setPostMoneyShown(!shown)
+        setShown(!shown)
+      }}
+      className={`${CARD_CLASS} press flex min-h-tap items-center justify-between gap-3 text-left text-base font-semibold text-text transition-colors duration-200 hover:border-edge-lit`}
+    >
+      <span>Show money on POST</span>
+      <span className="flex items-center gap-3 text-state-later">
+        <span className="meta font-normal">this device</span>
+        <span
+          aria-hidden
+          className={`flex h-7 w-12 shrink-0 items-center rounded-full border p-0.5 transition-colors duration-200 ${shown ? 'border-brand/50 bg-brand' : 'border-edge-lit bg-white/[0.05]'}`}
+        >
+          <span
+            className={`size-[1.375rem] rounded-full transition-[transform,background-color] duration-300 [transition-timing-function:var(--ease-settle)] ${shown ? 'translate-x-5 bg-ink' : 'translate-x-0 bg-state-later'}`}
+          />
+        </span>
+      </span>
+    </button>
   )
 }
 

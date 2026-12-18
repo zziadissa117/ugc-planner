@@ -296,6 +296,37 @@ export function CopyIcon(props: IconProps) {
   )
 }
 
+/** An open eye: show what is hidden. */
+export function EyeIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M2.75 12S6.25 5.75 12 5.75 21.25 12 21.25 12 17.75 18.25 12 18.25 2.75 12 2.75 12z" />
+      <circle cx="12" cy="12" r="2.75" />
+    </Icon>
+  )
+}
+
+/** The same eye, struck through: hide it again. */
+export function EyeOffIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M2.75 12S6.25 5.75 12 5.75 21.25 12 21.25 12 17.75 18.25 12 18.25 2.75 12 2.75 12z" />
+      <circle cx="12" cy="12" r="2.75" />
+      <path d="M4.5 19.5l15-15" />
+    </Icon>
+  )
+}
+
+/** Three dots in a row: more for this one thing. Short strokes, like the
+ *  info icon's dot, so they read as dots. */
+export function MoreIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M6 12v.01M12 12v.01M18 12v.01" strokeWidth={2.5} />
+    </Icon>
+  )
+}
+
 export function UploadIcon(props: IconProps) {
   return (
     <Icon {...props}>

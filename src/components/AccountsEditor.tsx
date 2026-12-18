@@ -8,9 +8,13 @@
 // can still be typed, but one at a time.
 //
 // The logins are the point of this block - "all I need is to know the account
-// logins" - so they are large, readable, and each has a Copy button. Most
-// campaigns use one email and one password for every platform, so there are
-// two ways to hold them:
+// logins" - so each is one line, readable at rest, with a copy button. It used
+// to be a label over a box with a Copy pill for every value, and he found it
+// "so repeated": now each line is what it is (the platform's logo and name,
+// or Email, Password), the value as plain text that turns into a box only
+// while it is edited, and small icons on the right, copy always in the same
+// place. Most campaigns use one email and one password for every platform, so
+// there are two ways to hold them:
 //
 //   - Same login for all: one email and one password, shown once, and each
 //     platform row shows just its username.
@@ -27,9 +31,9 @@
 // is written as ready, and nothing on this screen shows or changes it.
 //
 // The rarely touched per-account settings - a platform's own pay rate,
-// bonus-only, remove - sit behind a "More" button on each row.
+// bonus-only, remove - sit behind the three dots on each account's line.
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 
 import { useLoaded } from '../data/useLoaded'
 
@@ -37,8 +41,9 @@ import type { CampaignAccount, DataAdapter } from '../data'
 import { hasAccountsAdded } from '../data/accountsAdded'
 import { centsToDollarsInput, parseDollarsToCents } from '../data/campaignFields'
 import { loginsMatch, sharedLogin } from '../data/logins'
+import { CheckIcon, CopyIcon, EyeIcon, EyeOffIcon, MoreIcon, PlatformGlyph } from './icons'
 import { KNOWN_PLATFORMS } from './platforms'
-import { CARD_CLASS, INPUT_CLASS, buttonClass } from './styles'
+import { INPUT_CLASS } from './styles'
 import { Button } from './ui'
 
 type LoginMode = 'shared' | 'separate'
@@ -238,23 +243,28 @@ export function AccountsEditor({
 
       {accounts.length === 0 ? null : (
         <>
-          {/* Which way the logins are held. Two plain choices, one pressed. */}
-          <div role="group" aria-label="Login" className="flex flex-wrap gap-2">
-            <ModeButton
-              on={mode === 'shared'}
-              onClick={() => (loginsMatch(accounts) ? choose('shared') : setConfirming(true))}
-            >
-              Same login for all accounts
-            </ModeButton>
-            <ModeButton
-              on={mode === 'separate'}
-              onClick={() => {
-                setConfirming(false)
-                choose('separate')
-              }}
-            >
-              Different login per account
-            </ModeButton>
+          {/* Which way the logins are held: one small switch, one side on. */}
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-sm text-state-later">Login</span>
+            <div role="group" aria-label="Login" className="inline-flex rounded-full border border-edge p-0.5">
+              <ModeButton
+                on={mode === 'shared'}
+                label="Same login for all accounts"
+                onClick={() => (loginsMatch(accounts) ? choose('shared') : setConfirming(true))}
+              >
+                Same for all
+              </ModeButton>
+              <ModeButton
+                on={mode === 'separate'}
+                label="Different login per account"
+                onClick={() => {
+                  setConfirming(false)
+                  choose('separate')
+                }}
+              >
+                One per account
+              </ModeButton>
+            </div>
           </div>
 
           {confirming ? (
@@ -274,31 +284,32 @@ export function AccountsEditor({
             </div>
           ) : null}
 
-          {mode === 'shared' ? (
-            <div className={`${CARD_CLASS} grid gap-x-10 gap-y-3 pt-4 lg:grid-cols-2`}>
-              <LoginLine
-                key={`email-${shared.email}`}
-                name="Email"
-                value={shared.email}
-                label="Email for all accounts"
-                placeholder="email"
-                onCommit={(next) => void setForAll('email', next)}
-              />
-              <LoginLine
-                key={`password-${shared.password}`}
-                name="Password"
-                value={shared.password}
-                label="Password for all accounts"
-                placeholder="password"
-                secret
-                onCommit={(next) => void setForAll('password', next)}
-              />
-            </div>
-          ) : null}
-
-          <ul className="grid gap-x-10 lg:grid-cols-2">
+          {/* One list: the login once, when it is shared, then one line per
+              account. */}
+          <ul className="flex flex-col divide-y divide-rule border-y border-rule sm:max-w-2xl">
+            {mode === 'shared' ? (
+              <li className="py-1.5">
+                <LoginLine
+                  key={`email-${shared.email}`}
+                  name="Email"
+                  value={shared.email}
+                  label="Email for all accounts"
+                  placeholder="add the email"
+                  onCommit={(next) => void setForAll('email', next)}
+                />
+                <LoginLine
+                  key={`password-${shared.password}`}
+                  name="Password"
+                  value={shared.password}
+                  label="Password for all accounts"
+                  placeholder="add the password"
+                  secret
+                  onCommit={(next) => void setForAll('password', next)}
+                />
+              </li>
+            ) : null}
             {accounts.map((account) => (
-              <li key={account.id} className={`${CARD_CLASS} min-w-0 py-5`}>
+              <li key={account.id} className="min-w-0 py-1.5">
                 <AccountRow account={account} separate={mode === 'separate'} onPatch={patch} />
               </li>
             ))}
@@ -309,15 +320,18 @@ export function AccountsEditor({
   )
 }
 
-function ModeButton({ on, onClick, children }: { on: boolean; onClick: () => void; children: string }) {
+/** One side of the login switch. Its full name is what a screen reader hears;
+ *  the words on it are short so the switch stays one small line. */
+function ModeButton({ on, label, onClick, children }: { on: boolean; label: string; onClick: () => void; children: string }) {
   return (
     <button
       type="button"
       aria-pressed={on}
+      aria-label={label}
       onClick={onClick}
       className={[
-        'press min-h-10 rounded-full border px-4 text-sm font-semibold transition-colors duration-200',
-        on ? 'border-brand/70 bg-brand/10 text-text' : 'border-edge text-state-later hover:border-edge-lit hover:text-text',
+        'press min-h-9 rounded-full px-3.5 text-sm font-semibold transition-colors duration-200',
+        on ? 'bg-brand/15 text-text' : 'text-state-later hover:text-text',
       ].join(' ')}
     >
       {children}
@@ -337,7 +351,10 @@ const CAN_MASK_TEXT =
   typeof CSS.supports === 'function' &&
   CSS.supports('-webkit-text-security', 'disc')
 
-const BOX_CLASS = `${INPUT_CLASS} min-w-0 flex-1 text-base`
+/** A value that reads as plain text and turns into a box only while it is
+ *  edited (or under the pointer, to say it can be). */
+const FIELD_CLASS =
+  'block w-full min-h-11 rounded-lg border border-transparent bg-transparent px-1.5 text-[15px] text-text sm:px-2 sm:text-base placeholder:text-state-later/80 transition-[border-color,background-color,box-shadow] duration-200 hover:border-edge focus:border-brand focus:bg-[#0f1116] focus:outline-none focus:ring-4 focus:ring-[#6585F5]/20'
 
 /** A one-value box that grows to hold everything in it.
  *
@@ -402,13 +419,16 @@ function GrowingBox({
       autoCorrect="off"
       spellCheck={false}
       style={mask ? ({ WebkitTextSecurity: 'disc' } as CSSProperties) : undefined}
-      className={`${className} resize-none overflow-hidden py-3 leading-snug [overflow-wrap:anywhere]`}
+      className={`${className} resize-none overflow-hidden py-2.5 leading-snug [overflow-wrap:anywhere]`}
     />
   )
 }
 
-/** Copies one saved value. Says so for a moment, and does nothing for an
- *  empty one. */
+const ICON_BUTTON =
+  'press flex size-9 shrink-0 items-center justify-center rounded-full sm:size-10 text-state-later transition-colors duration-200 hover:bg-white/[0.05] hover:text-text disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-state-later'
+
+/** Copies one saved value: an icon, a tick for a moment once it is copied,
+ *  and nothing to do for an empty one. */
 function CopyButton({ value, label }: { value: string; label: string }) {
   const [copied, setCopied] = useState(false)
   useEffect(() => {
@@ -427,36 +447,63 @@ function CopyButton({ value, label }: { value: string; label: string }) {
           .then(() => setCopied(true))
           .catch(() => {})
       }}
-      className={`${buttonClass(copied ? 'posted' : 'quiet', 'small')} mt-2 shrink-0 !px-3`}
+      className={ICON_BUTTON}
     >
-      {copied ? 'Copied' : 'Copy'}
+      {copied ? (
+        <>
+          <CheckIcon className="h-5 w-5 text-state-posted" strokeWidth={2} />
+          <span role="status" className="sr-only">
+            Copied
+          </span>
+        </>
+      ) : (
+        <CopyIcon className="h-[18px] w-[18px]" />
+      )}
     </button>
   )
 }
 
-/** One login value - its name over the box, then Show (for a secret) and
- *  Copy beside it. The name sits above rather than beside so the box keeps
- *  its width on a phone. */
+/** Holds a line's last place on the right when it has no button there, so
+ *  every copy button sits in one column. */
+const NO_BUTTON = <span aria-hidden className="size-9 shrink-0 sm:size-10" />
+
+/** One line: what it is, the value, its copy button, and one more place on
+ *  the right - Show for a secret, or what the line passes in (an account's
+ *  three dots). The name column only has a least width, never a fixed one,
+ *  so a platform's name is never cut. */
 function LoginLine({
   name,
+  icon,
+  sub = false,
   value,
   label,
   placeholder,
   secret = false,
+  end,
   onCommit,
 }: {
   name: string
+  /** The platform's logo, before its name. */
+  icon?: ReactNode
+  /** Under an account's own line: set in, so it reads as that account's. */
+  sub?: boolean
   value: string
   label: string
   placeholder: string
   secret?: boolean
+  end?: ReactNode
   onCommit: (next: string) => void
 }) {
   const [show, setShow] = useState(false)
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <span className="label text-state-later">{name}</span>
-      <div className="flex min-w-0 items-start gap-2">
+    <div className="flex min-w-0 items-center gap-2">
+      <span
+        className={`flex min-w-[6.25rem] shrink-0 items-center gap-1.5 break-words text-sm sm:min-w-[6.5rem] sm:gap-2 ${sub ? 'pl-6 text-state-later' : 'font-semibold text-text-dim'}`}
+      >
+        {icon}
+        {name}
+      </span>
+      <div className="min-w-0 flex-1">
         {secret && !CAN_MASK_TEXT ? (
           <input
             defaultValue={value}
@@ -468,7 +515,7 @@ function LoginLine({
             aria-label={label}
             placeholder={placeholder}
             autoComplete="new-password"
-            className={BOX_CLASS}
+            className={FIELD_CLASS}
           />
         ) : (
           <GrowingBox
@@ -478,19 +525,25 @@ function LoginLine({
             placeholder={placeholder}
             autoComplete={secret ? 'new-password' : 'off'}
             mask={secret && !show}
-            className={BOX_CLASS}
+            className={FIELD_CLASS}
           />
         )}
-        {secret ? (
-          <button
-            type="button"
-            onClick={() => setShow((current) => !current)}
-            className={`${buttonClass('quiet', 'small')} mt-2 shrink-0 !px-3`}
-          >
-            {show ? 'Hide' : 'Show'}
-          </button>
-        ) : null}
-        <CopyButton value={value} label={`Copy ${label.toLowerCase()}`} />
+      </div>
+      {/* Side by side with no gap, so the value keeps the room on a phone. */}
+      <div className="flex shrink-0">
+      <CopyButton value={value} label={`Copy ${label.toLowerCase()}`} />
+      {secret ? (
+        <button
+          type="button"
+          onClick={() => setShow((current) => !current)}
+          aria-label={show ? 'Hide password' : 'Show password'}
+          className={ICON_BUTTON}
+        >
+          {show ? <EyeOffIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
+        </button>
+      ) : (
+        (end ?? NO_BUTTON)
+      )}
       </div>
     </div>
   )
@@ -549,9 +602,9 @@ function PlatformRate({
   )
 }
 
-/** One platform: its username, and - when each account has its own login -
- *  its email and password. The password is masked until asked for: it is
- *  looked up in front of whoever is in the room. */
+/** One platform: its logo and name, its username, and - when each account has
+ *  its own login - its email and password set in under it. The password is
+ *  masked until asked for: it is looked up in front of whoever is in the room. */
 function AccountRow({
   account,
   separate,
@@ -574,49 +627,49 @@ function AccountRow({
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-3">
-        {/* Name only: a glyph in this slot cut "Instagram" to "Insta...". */}
-        <span className="min-w-0 flex-1 text-lg font-semibold text-text">{account.platform}</span>
-        <Button
-          variant="ghost"
-          size="small"
-          onClick={() => setMore((open) => !open)}
-          aria-expanded={more}
-          aria-label={`More for ${account.platform}`}
-        >
-          {more ? 'Less' : 'More'}
-        </Button>
-      </div>
-
+    <div className="flex flex-col">
       {/* Each box keyed on its own saved value, so one that arrived from
           another device re-seeds the box instead of the box keeping the old
           one - and saving the handle leaves the email box he is typing in
           alone. */}
       <LoginLine
         key={`handle-${account.handle ?? ''}`}
-        name="Username"
+        name={account.platform}
+        icon={<PlatformGlyph platform={account.platform} className="h-4 w-4 shrink-0 text-state-later" />}
         value={account.handle ?? ''}
         label={`${account.platform} handle`}
-        placeholder="@handle"
+        placeholder="add the username"
         onCommit={(next) => field('handle', next)}
+        end={
+          <button
+            type="button"
+            onClick={() => setMore((open) => !open)}
+            aria-expanded={more}
+            aria-label={`More for ${account.platform}`}
+            className={`${ICON_BUTTON} ${more ? 'bg-brand/15 text-text' : ''}`}
+          >
+            <MoreIcon className="h-5 w-5" />
+          </button>
+        }
       />
       {separate ? (
         <>
           <LoginLine
             key={`email-${account.email ?? ''}`}
             name="Email"
+            sub
             value={account.email ?? ''}
             label={`${account.platform} email`}
-            placeholder="email"
+            placeholder="add the email"
             onCommit={(next) => field('email', next)}
           />
           <LoginLine
             key={`password-${account.password ?? ''}`}
             name="Password"
+            sub
             value={account.password ?? ''}
             label={`${account.platform} password`}
-            placeholder="password"
+            placeholder="add the password"
             secret
             onCommit={(next) => field('password', next)}
           />
@@ -624,7 +677,7 @@ function AccountRow({
       ) : null}
 
       {more ? (
-        <div className="settle-in flex flex-wrap items-center gap-3 border-t border-rule pt-3">
+        <div className="settle-in flex flex-wrap items-center gap-3 pb-2 pl-6 pt-1">
           <PlatformRate account={account} onPatch={onPatch} />
           {/* Paid only through view-milestone bonuses: its ticks on the Post
               screen earn nothing and are never owed. */}

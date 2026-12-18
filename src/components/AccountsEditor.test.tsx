@@ -197,7 +197,7 @@ describe('the login for each platform', () => {
     const password = await screen.findByLabelText('Password for all accounts')
     expect(password).toHaveAttribute('type', 'password')
 
-    await user.click(screen.getByRole('button', { name: 'Show' }))
+    await user.click(screen.getByRole('button', { name: 'Show password' }))
     expect(screen.getByLabelText('Password for all accounts')).toHaveAttribute('type', 'text')
   })
 
@@ -313,6 +313,26 @@ describe('one login for every account, or one each', () => {
     await user.click(await screen.findByRole('button', { name: 'Copy email for all accounts' }))
     expect(await screen.findByText('Copied')).toBeInTheDocument()
     expect(await navigator.clipboard.readText()).toBe('one@example.com')
+  })
+
+  it('says each thing once: one line each, named by its platform, one copy button a line', async () => {
+    // "The accounts section just feel so repeated": a Username label and a
+    // Copy pill on every value.
+    const login = { email: 'one@example.com', password: 'pw' }
+    await adapter.addCampaignAccount({ campaign_id: campaignId, platform: 'Instagram', handle: '@ig', ...login })
+    await adapter.addCampaignAccount({ campaign_id: campaignId, platform: 'TikTok', handle: '@tt', ...login, sort_order: 1 })
+    renderEditor()
+
+    await screen.findByLabelText('Instagram handle')
+    expect(screen.queryByText(/username/i)).toBeNull()
+    expect(screen.getAllByText('Email')).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: /^Copy / }).map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Copy email for all accounts',
+      'Copy password for all accounts',
+      'Copy instagram handle',
+      'Copy tiktok handle',
+    ])
+    expect(screen.getAllByRole('button', { name: /^More for / })).toHaveLength(2)
   })
 })
 
